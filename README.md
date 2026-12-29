@@ -1,7 +1,7 @@
 # ControlGate
 
 Aplicación Flask para control de acceso multi-organización y multi-sede. El flujo
-principal usa el esquema MySQL `controlgate_v2` descrito en
+principal usa el esquema MySQL `railway` descrito en
 [`control_gatev2.sql`](./control_gatev2.sql).
 
 ## Desarrollo local
@@ -17,7 +17,7 @@ $env:MYSQLHOST = "127.0.0.1"
 $env:MYSQLPORT = "3306"
 $env:MYSQLUSER = "controlgate"
 $env:MYSQLPASSWORD = "<contraseña local>"
-$env:MYSQLDATABASE = "controlgate_v2"
+$env:MYSQLDATABASE = "railway"
 $env:SECRET_KEY = "<clave aleatoria larga>"
 py run.py
 ```
@@ -32,7 +32,7 @@ puertas iniciales, no crea contraseñas de operadores.
   persiste una clave local en `instance/.secret_key`; en producción configúrala
   como secreto del servicio.
 - `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE`:
-  conexión a MySQL. La base predeterminada es `controlgate_v2`.
+  conexión a MySQL. La base predeterminada es `railway`.
 - `FLASK_DEBUG`: activa debug únicamente con `true`; déjalo desactivado en
   producción.
 - `FLASK_ENV=production`: fuerza el atributo `Secure` de las cookies de sesión.

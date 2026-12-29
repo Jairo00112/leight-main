@@ -40,7 +40,7 @@ MYSQLHOST = os.environ.get("MYSQLHOST", "127.0.0.1")
 MYSQLPORT = int(os.environ.get("MYSQLPORT", "3306"))
 MYSQLUSER = os.environ.get("MYSQLUSER", "controlgate")
 MYSQLPASSWORD = os.environ.get("MYSQLPASSWORD", "")
-MYSQLDATABASE = os.environ.get("MYSQLDATABASE", "controlgate_v2")
+MYSQLDATABASE = os.environ.get("MYSQLDATABASE", "railway")
 
 HORARIOS_ACCESO = {
     "hora_inicio": "08:00",

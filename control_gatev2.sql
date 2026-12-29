@@ -3,11 +3,11 @@
 -- Incluye: Multi-tenant, Multi-sede, Ley 1581/2012, QR/PIN, Equipos, SG-SST
 -- =========================================================================
 
-CREATE DATABASE IF NOT EXISTS controlgate_v2
+CREATE DATABASE IF NOT EXISTS railway
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE controlgate_v2;
+USE railway;
 -- 1. ORGANIZACIONES (Empresas clientes / Multi-tenant)
 CREATE TABLE organizations (
     id INT AUTO_INCREMENT PRIMARY KEY,
