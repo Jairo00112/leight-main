@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold">Estadísticas del sistema</h2>
+    <a class="btn btn-outline-secondary" href="{{ url_for('generar_reporte') }}">Volver a reportes</a>
+</div>
+
+{% if estadisticas %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4 col-lg">
+        <div class="card h-100"><div class="card-body">
+            <h6>Visitantes activos</h6><strong class="fs-3">{{ estadisticas.visitantes_activos }}</strong>
+        </div></div>
+    </div>
+    <div class="col-md-4 col-lg">
+        <div class="card h-100"><div class="card-body">
+            <h6>Usuarios activos</h6><strong class="fs-3">{{ estadisticas.usuarios_activos }}</strong>
+        </div></div>
+    </div>
+    <div class="col-md-4 col-lg">
+        <div class="card h-100"><div class="card-body">
+            <h6>Accesos de hoy</h6><strong class="fs-3">{{ estadisticas.accesos_hoy }}</strong>
+        </div></div>
+    </div>
+    <div class="col-md-4 col-lg">
+        <div class="card h-100"><div class="card-body">
+            <h6>Alertas de hoy</h6><strong class="fs-3">{{ estadisticas.alertas_hoy }}</strong>
+        </div></div>
+    </div>
+    <div class="col-md-4 col-lg">
+        <div class="card h-100"><div class="card-body">
+            <h6>Credenciales activas</h6><strong class="fs-3">{{ estadisticas.credenciales_activas }}</strong>
+        </div></div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header"><h5 class="mb-0">Accesos por día (7 días)</h5></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Fecha</th><th>Total</th><th>Entradas</th><th>Salidas</th><th>Denegados</th></tr></thead>
+                    <tbody>
+                        {% for dia in accesos_7_dias %}
+                        <tr>
+                            <td>{{ dia.fecha }}</td><td>{{ dia.total }}</td><td>{{ dia.entradas }}</td>
+                            <td>{{ dia.salidas }}</td><td>{{ dia.denegados }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center">Sin registros para este período.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header"><h5 class="mb-0">Visitantes frecuentes</h5></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Visitante</th><th>Empresa</th><th>Visitas</th></tr></thead>
+                    <tbody>
+                        {% for visitante in visitantes_frecuentes %}
+                        <tr>
+                            <td>{{ visitante.nombre }}</td><td>{{ visitante.empresa or 'N/A' }}</td>
+                            <td>{{ visitante.total_visitas }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center">Sin registros de visitantes.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

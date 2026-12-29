@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Evacuación / Ocupación en Vivo (SG-SST)</h2>
+        <p class="text-muted mb-0">Personas registradas dentro de las sedes asignadas.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-success" href="{{ url_for('occupancy_csv') }}">
+            <i class="bi bi-filetype-csv"></i> Exportar CSV
+        </a>
+        <a class="btn btn-outline-danger" href="{{ url_for('occupancy_pdf') }}">
+            <i class="bi bi-filetype-pdf"></i> Exportar PDF
+        </a>
+    </div>
+</div>
+<div class="card shadow">
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead><tr>
+                <th>Sede</th><th>Nombre</th><th>Documento</th>
+                <th>Tipo de persona</th><th>Empresa</th><th>Hora de ingreso</th>
+            </tr></thead>
+            <tbody>
+                {% for person in occupancy %}
+                <tr>
+                    <td>{{ person.site_name }}</td>
+                    <td>{{ person.full_name }}</td>
+                    <td>{{ person.doc_type }} {{ person.doc_number }}</td>
+                    <td>{{ person.person_type }}</td>
+                    <td>{{ person.company_name or '—' }}</td>
+                    <td>{{ person.last_entry_time }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">
+                    No hay personas registradas dentro.
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-9">
+        <div class="card shadow" style="background:#1C2541;color:#F4F4F4;">
+            <div class="card-header" style="background:#3A506B;">
+                <h4 class="mb-0">Registro de visitante / persona</h4>
+            </div>
+            <div class="card-body">
+                {% if qr_image %}
+                <div class="alert alert-success d-flex flex-column flex-sm-row align-items-center gap-3">
+                    <img src="data:image/png;base64,{{ qr_image }}" alt="Código QR temporal" width="160" height="160">
+                    <div><strong>Pase temporal generado</strong><br>
+                        Código: <code>{{ credential_code }}</code>
+                    </div>
+                </div>
+                {% endif %}
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row">
+                        <div class="col-12 col-md-3 mb-3">
+                            <label for="doc_type" class="form-label">Tipo de documento *</label>
+                            <select class="form-select" id="doc_type" name="doc_type" required>
+                                {% for value, label in [('CC','Cédula'),('CE','Cédula extranjería'),('TI','Tarjeta identidad'),('PASSPORT','Pasaporte'),('NIT','NIT')] %}
+                                <option value="{{ value }}" {% if form_data.doc_type == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4 mb-3">
+                            <label for="identificacion" class="form-label">Número de documento *</label>
+                            <input class="form-control" id="identificacion" name="identificacion"
+                                   value="{{ form_data.doc_number }}" data-autofocus required
+                                   autocomplete="off">
+                            <div id="autocompletado-aviso" class="form-text" role="status" aria-live="polite"></div>
+                        </div>
+                        <div class="col-12 col-md-5 mb-3">
+                            <label for="nombre" class="form-label">Nombre completo *</label>
+                            <input class="form-control" id="nombre" name="nombre"
+                                   value="{{ form_data.full_name }}" required>
+                        </div>
+                        <div class="col-12 col-md-6 mb-3">
+                            <label for="telefono" class="form-label">Teléfono</label>
+                            <input class="form-control" id="telefono" name="telefono"
+                                   value="{{ form_data.phone }}" type="tel">
+                        </div>
+                        <div class="col-12 col-md-6 mb-3">
+                            <label for="email" class="form-label">Correo electrónico</label>
+                            <input class="form-control" id="email" name="email"
+                                   value="{{ form_data.email }}" type="email">
+                        </div>
+                        <div class="col-12 col-md-6 mb-3">
+                            <label for="empresa" class="form-label">Empresa</label>
+                            <input class="form-control" id="empresa" name="empresa"
+                                   value="{{ form_data.company_name }}">
+                        </div>
+                        <div class="col-12 col-md-6 mb-3">
+                            <label for="person_type" class="form-label">Tipo de persona *</label>
+                            <select class="form-select" id="person_type" name="person_type" required>
+                                {% for value, label in [('EMPLOYEE','Empleado'),('CONTRACTOR','Contratista'),('FREQUENT_VISITOR','Visitante frecuente'),('OCCASIONAL_VISITOR','Visitante ocasional')] %}
+                                <option value="{{ value }}" {% if form_data.person_type == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <fieldset class="border rounded p-3 mb-3">
+                        <legend class="float-none w-auto px-2 fs-6">Equipo o elemento (opcional)</legend>
+                        <div class="row">
+                            <div class="col-12 col-md-4 mb-2">
+                                <label for="item_type" class="form-label">Tipo</label>
+                                <input class="form-control" id="item_type" name="item_type"
+                                       value="{{ form_data.item_type }}" placeholder="Portátil, herramienta...">
+                            </div>
+                            <div class="col-12 col-md-4 mb-2">
+                                <label for="brand_model" class="form-label">Marca / modelo</label>
+                                <input class="form-control" id="brand_model" name="brand_model"
+                                       value="{{ form_data.brand_model }}">
+                            </div>
+                            <div class="col-12 col-md-4 mb-2">
+                                <label for="serial_number" class="form-label">Serial</label>
+                                <input class="form-control" id="serial_number" name="serial_number"
+                                       value="{{ form_data.serial_number }}">
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="consentimiento"
+                               name="consentimiento" required>
+                        <label class="form-check-label" for="consentimiento">
+                            Confirmo que informé a la persona sobre el tratamiento de sus datos
+                            personales conforme a la Ley 1581 de 2012 y obtuve su autorización.
+                        </label>
+                    </div>
+                    <p class="small text-info">
+                        No se exige biometría obligatoria. El registro y el acceso pueden realizarse
+                        mediante QR, PIN u otros medios autorizados.
+                    </p>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="generar_credencial"
+                               name="generar_credencial" value="si"
+                               {% if form_data.generate_credential %}checked{% endif %}>
+                        <label class="form-check-label" for="generar_credencial">
+                            Generar pase QR temporal de 8 horas
+                        </label>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary">Guardar registro</button>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Volver</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    const docInput = document.getElementById('identificacion');
+    const lookupNotice = document.getElementById('autocompletado-aviso');
+    let lookupTimer;
+    docInput.addEventListener('input', () => {
+        window.clearTimeout(lookupTimer);
+        const doc = docInput.value.trim();
+        if (doc.length < 3) return;
+        lookupTimer = window.setTimeout(async () => {
+            try {
+                const response = await fetch(
+                    `{{ url_for('api_people_lookup') }}?doc=${encodeURIComponent(doc)}`,
+                    { headers: { 'Accept': 'application/json' } }
+                );
+                if (!response.ok) throw new Error('lookup failed');
+                const result = await response.json();
+                if (!result.found) return;
+                document.getElementById('nombre').value = result.full_name || '';
+                document.getElementById('telefono').value = result.phone || '';
+                document.getElementById('email').value = result.email || '';
+                document.getElementById('empresa').value = result.company_name || '';
+                document.getElementById('doc_type').value = result.doc_type || 'CC';
+                document.getElementById('person_type').value =
+                    result.person_type || 'OCCASIONAL_VISITOR';
+                lookupNotice.textContent = 'Persona encontrada en esta organización; datos completados.';
+            } catch (error) {
+                lookupNotice.textContent = 'No se pudieron consultar los datos; puede ingresarlos manualmente.';
+            }
+        }, 300);
+    });
+</script>
+{% endblock %}

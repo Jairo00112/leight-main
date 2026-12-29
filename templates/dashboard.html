@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="mb-1 fw-bold" style="color:#3A506B;">Consola de portería</h2>
+        <div class="text-muted">{{ session.get('organization_name', company_name) }}</div>
+    </div>
+    <a class="btn btn-outline-primary" href="{{ url_for('evacuacion') }}">
+        <i class="bi bi-person-lines-fill"></i> Evacuación / Ocupación SG-SST
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-12 col-md-4 mb-3">
+        <div class="card h-100 shadow" style="background:#3A506B;color:#F4F4F4;">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div><h6>Personas dentro ahora</h6><div class="display-6 fw-bold">{{ estadisticas.inside_count }}</div></div>
+                <i class="bi bi-people fs-1" style="color:#5BC0BE;"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4 mb-3">
+        <div class="card h-100 shadow" style="background:#5BC0BE;color:#F4F4F4;">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div><h6>Ingresos de hoy</h6><div class="display-6 fw-bold">{{ estadisticas.entries_today }}</div></div>
+                <i class="bi bi-door-open fs-1"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4 mb-3">
+        <div class="card h-100 shadow" style="background:#D90429;color:#fff;">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div><h6>Alertas / Denegados hoy</h6><div class="display-6 fw-bold">{{ estadisticas.denied_today }}</div></div>
+                <i class="bi bi-exclamation-triangle fs-1"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if session.get('role') in ['ADMIN', 'SUPERVISOR', 'GUARD'] %}
+<div class="card my-3 shadow">
+    <div class="card-header text-white" style="background:#3A506B;">
+        <h5 class="mb-0"><i class="bi bi-upc-scan"></i> Escaneo de credencial</h5>
+    </div>
+    {% endif %}
+    <div class="card-body">
+        <form id="scan-form" class="row g-3">
+            <input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
+            <div class="col-12 col-md-5">
+                <label for="scan-code" class="form-label">Código QR / PIN</label>
+                <input id="scan-code" class="form-control form-control-lg" type="text"
+                       autocomplete="off" autofocus required placeholder="Escanee y presione Enter">
+            </div>
+            <div class="col-12 col-md-3">
+                <label for="scan-door" class="form-label">Puerta / zona</label>
+                <select id="scan-door" class="form-select form-select-lg" required>
+                    <option value="">Seleccione puerta</option>
+                    {% for door in estadisticas.doors %}
+                    <option value="{{ door.id }}">{{ door.site_name }} — {{ door.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-2">
+                <label for="scan-direction" class="form-label">Movimiento</label>
+                <select id="scan-direction" class="form-select form-select-lg">
+                    <option value="IN">Entrada</option>
+                    <option value="OUT">Salida</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex align-items-end">
+                <button class="btn btn-success btn-lg w-100" type="submit">Registrar</button>
+            </div>
+        </form>
+        <div id="scan-result" class="mt-3" role="status" aria-live="polite"></div>
+    </div>
+</div>
+
+<div class="card my-4 shadow">
+    <div class="card-header d-flex justify-content-between align-items-center text-white"
+         style="background:#1C2541;">
+        <h5 class="mb-0">Personas actualmente dentro</h5>
+        <span class="badge bg-light text-dark">{{ estadisticas.people_inside|length }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr>
+                <th>Nombre</th><th>Documento</th><th>Tipo</th><th>Empresa</th>
+                <th>Sede</th><th>Ingreso</th><th>Acción</th>
+            </tr></thead>
+            <tbody>
+                {% for person in estadisticas.people_inside %}
+                <tr>
+                    <td>{{ person.full_name }}</td>
+                    <td>{{ person.doc_type }} {{ person.doc_number }}</td>
+                    <td>{{ person.person_type }}</td>
+                    <td>{{ person.company_name or '—' }}</td>
+                    <td>{{ person.site_name or '—' }}</td>
+                    <td>{{ person.last_entry_time }}</td>
+                    <td>
+                        {% if session.get('role') in ['ADMIN', 'SUPERVISOR', 'GUARD'] %}
+                        <button class="btn btn-danger btn-sm quick-exit"
+                                data-person-id="{{ person.person_id }}">
+                            <i class="bi bi-box-arrow-right"></i> Salida rápida (1 clic)
+                        </button>
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">
+                    No hay personas registradas dentro de esta sede.
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const csrfField = document.getElementById('csrf-token');
+    const csrfToken = csrfField ? csrfField.value : '';
+    const scanForm = document.getElementById('scan-form');
+    const scanCode = document.getElementById('scan-code');
+    const scanResult = document.getElementById('scan-result');
+    if (scanForm) {
+    scanForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!scanCode.value.trim()) return;
+        try {
+            const response = await fetch('{{ url_for("api_access_scan") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    code: scanCode.value.trim(),
+                    door_id: document.getElementById('scan-door').value,
+                    direction: document.getElementById('scan-direction').value
+                })
+            });
+            const result = await response.json();
+            scanResult.className = response.ok && result.approved
+                ? 'alert alert-success mt-3' : 'alert alert-danger mt-3';
+            scanResult.textContent = result.approved
+                ? `Acceso aprobado${result.person ? ': ' + result.person : ''}.`
+                : (result.reason || result.error || 'Acceso denegado.');
+            if (response.ok && result.approved) window.setTimeout(() => location.reload(), 700);
+        } catch (error) {
+            scanResult.className = 'alert alert-danger mt-3';
+            scanResult.textContent = 'No fue posible comunicarse con el servidor.';
+        }
+        scanCode.value = '';
+        scanCode.focus();
+    });
+    }
+
+    document.querySelectorAll('.quick-exit').forEach((button) => {
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                const response = await fetch(
+                    `/api/access/quick-exit/${button.dataset.personId}`,
+                    { method: 'POST', headers: { 'X-CSRFToken': csrfToken } }
+                );
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'No se pudo registrar la salida.');
+                location.reload();
+            } catch (error) {
+                window.alert(error.message);
+                button.disabled = false;
+            }
+        });
+    });
+</script>
+{% endblock %}

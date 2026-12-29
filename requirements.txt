@@ -1,0 +1,7 @@
+Flask==2.3.3
+reportlab==4.0.4
+python-dotenv==1.0.0
+Werkzeug==2.3.7
+gunicorn==23.0.0
+qrcode[pil]==8.2
+mysql-connector-python==9.1.0
