@@ -36,6 +36,7 @@ SECRET_KEY = _load_secret_key()
 DEBUG = os.environ.get("FLASK_DEBUG", "").strip().lower() in {
     "1", "true", "yes", "on",
 }
+MAX_CONTENT_LENGTH = 5 * 1024 * 1024
 
 PERMANENT_SESSION_LIFETIME = timedelta(hours=24)
 SESSION_COOKIE_SECURE = (

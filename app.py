@@ -1,4 +1,6 @@
-from flask import Flask, abort, render_template, request, session
+from flask import Flask, abort, jsonify, render_template, request, session
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from auth.auth import obtener_usuario_actual
 from controllers import (
     auth_controller, dashboard_controller, visitantes_controller, 
@@ -12,6 +14,11 @@ import config
 
 app = Flask(__name__)
 app.config.from_object(config)
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=["100 per minute"],
+)
+limiter.init_app(app)
 
 # Context processor para inyectar usuario actual en todas las plantillas
 @app.context_processor
@@ -47,26 +54,64 @@ def protect_post_requests():
         expected_token = session.get('_csrf_token', '')
         if not expected_token or not secrets.compare_digest(submitted_token, expected_token):
             if request.is_json:
-                from flask import jsonify
                 return jsonify({'error': 'Token CSRF inválido o ausente.'}), 400
             abort(400, description='Token CSRF inválido o ausente.')
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault(
+        "Referrer-Policy", "strict-origin-when-cross-origin"
+    )
+    return response
+
+
+@app.errorhandler(429)
+def limite_de_solicitudes_excedido(error):
+    if request.path.startswith("/api/"):
+        response = jsonify({
+            "error": "Demasiadas solicitudes. Inténtalo de nuevo más tarde."
+        })
+    else:
+        response = app.make_response(
+            "Demasiadas solicitudes. Inténtalo de nuevo más tarde."
+        )
+    response.status_code = 429
+    retry_after = error.get_response().headers.get("Retry-After")
+    if retry_after:
+        response.headers["Retry-After"] = retry_after
+    return response
+
 
 # Nota: no forzamos session.permanent aquí para no sobrescribir la preferencia del usuario
 
 # ==================== RUTAS DE AUTENTICACIÓN ====================
 app.add_url_rule('/', view_func=auth_controller.login, methods=['GET', 'POST'])
-app.add_url_rule('/login', view_func=auth_controller.login, methods=['GET', 'POST'])
+app.add_url_rule(
+    '/login',
+    view_func=limiter.limit("8 per minute")(auth_controller.login),
+    endpoint='login_limited',
+    methods=['GET', 'POST'],
+)
 app.add_url_rule('/logout', view_func=auth_controller.logout, methods=['POST'])
 
 # ==================== RUTAS DEL DASHBOARD ====================
 app.add_url_rule('/dashboard', view_func=dashboard_controller.dashboard)
 app.add_url_rule('/evacuacion', view_func=controlgate_controller.evacuacion)
 app.add_url_rule(
-    '/api/people/lookup', view_func=controlgate_controller.lookup_person_api,
+    '/api/people/lookup',
+    view_func=limiter.limit("60 per minute")(
+        controlgate_controller.lookup_person_api
+    ),
     endpoint='api_people_lookup', methods=['GET'],
 )
 app.add_url_rule(
-    '/api/access/scan', view_func=controlgate_controller.access_scan_api,
+    '/api/access/scan',
+    view_func=limiter.limit("60 per minute")(
+        controlgate_controller.access_scan_api
+    ),
     endpoint='api_access_scan', methods=['POST'],
 )
 app.add_url_rule(
