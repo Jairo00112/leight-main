@@ -7,26 +7,41 @@ from werkzeug.security import generate_password_hash
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import config
+from mysql.connector.errors import Error as MySQLError
 from utils.db_utils import get_mysql_connection
 
 
 def main():
-    full_name = input("Nombre completo del administrador: ").strip()
-    email = input("Correo de inicio de sesión: ").strip().lower()
-    organization_name = input("Nombre exacto de la organización: ").strip()
-    if not full_name or not email or not organization_name:
-        raise ValueError("Nombre, correo y organización son obligatorios.")
+    try:
+        conn = get_mysql_connection()
+    except MySQLError as error:
+        if config.MYSQLHOST.lower().endswith(".railway.internal"):
+            raise SystemExit(
+                "El host configurado ({}) es privado y no resuelve desde tu "
+                "PC. Configura MYSQLHOST y MYSQLPORT con el host y puerto "
+                "públicos TCP de Railway.".format(config.MYSQLHOST)
+            ) from error
+        raise SystemExit(
+            "No se pudo conectar a MySQL en {}:{}; verifica host, puerto y "
+            "acceso TCP público.".format(config.MYSQLHOST, config.MYSQLPORT)
+        ) from error
 
-    password = getpass.getpass("Nueva contraseña (mínimo 12 caracteres): ")
-    confirmation = getpass.getpass("Confirma la contraseña: ")
-    if len(password) < 12:
-        raise ValueError("La contraseña debe tener al menos 12 caracteres.")
-    if password != confirmation:
-        raise ValueError("Las contraseñas no coinciden.")
-
-    conn = get_mysql_connection()
     cursor = None
     try:
+        full_name = input("Nombre completo del administrador: ").strip()
+        email = input("Correo de inicio de sesión: ").strip().lower()
+        organization_name = input("Nombre exacto de la organización: ").strip()
+        if not full_name or not email or not organization_name:
+            raise ValueError("Nombre, correo y organización son obligatorios.")
+
+        password = getpass.getpass("Nueva contraseña (mínimo 12 caracteres): ")
+        confirmation = getpass.getpass("Confirma la contraseña: ")
+        if len(password) < 12:
+            raise ValueError("La contraseña debe tener al menos 12 caracteres.")
+        if password != confirmation:
+            raise ValueError("Las contraseñas no coinciden.")
+
         conn.start_transaction()
         cursor = conn.cursor(dictionary=True)
         cursor.execute(
