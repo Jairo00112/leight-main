@@ -34,8 +34,8 @@
                     <div class="mb-3" id="contrasena_container" style="display: none;">
                         <label for="contrasena" class="form-label" style="color:#F4F4F4;">Nueva Contraseña</label>
                         <input type="password" class="form-control" id="contrasena" name="contrasena" 
-                               placeholder="Dejar en blanco para mantener la actual" minlength="8" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
-                        <div class="form-text" style="color:#5BC0BE;">Mínimo 8 caracteres</div>
+                               placeholder="Dejar en blanco para mantener la actual" minlength="12" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
+                        <div class="form-text" style="color:#5BC0BE;">Mínimo 12 caracteres</div>
                     </div>
                     
                     <div class="row">
@@ -44,8 +44,8 @@
                             <select class="form-select" id="rol_id" name="rol_id" required style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
                                 <option value="">Seleccionar Rol</option>
                                 {% for rol in roles %}
-                                <option value="{{ rol.id }}" {% if rol.id == usuario.rol_id %}selected{% endif %}>
-                                    {{ rol.nombre }}
+                                <option value="{{ rol }}" {% if rol == usuario.rol_id %}selected{% endif %}>
+                                    {{ rol }}
                                 </option>
                                 {% endfor %}
                             </select>
@@ -55,6 +55,27 @@
                             <select class="form-select" id="estado" name="estado" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
                                 <option value="activo" {% if usuario.estado == 'activo' %}selected{% endif %}>Activo</option>
                                 <option value="inactivo" {% if usuario.estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="assigned_site_id" class="form-label" style="color:#F4F4F4;">Sede asignada</label>
+                            <select class="form-select" id="assigned_site_id" name="assigned_site_id" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
+                                <option value="">Todas las sedes (solo ADMIN)</option>
+                                {% for site in sites %}
+                                <option value="{{ site.id }}" {% if site.id == usuario.assigned_site_id %}selected{% endif %}>{{ site.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="assigned_door_id" class="form-label" style="color:#F4F4F4;">Puerta asignada (requerida para GUARD)</label>
+                            <select class="form-select" id="assigned_door_id" name="assigned_door_id" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
+                                <option value="">Sin puerta específica</option>
+                                {% for door in doors %}
+                                <option value="{{ door.id }}" {% if door.id == usuario.assigned_door_id %}selected{% endif %}>{{ door.site_name }} - {{ door.name }}</option>
+                                {% endfor %}
                             </select>
                         </div>
                     </div>

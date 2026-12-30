@@ -1,187 +1,125 @@
-from flask import render_template, request, redirect, url_for, session, flash
-from models.database import Database
+import logging
+
+from flask import flash, render_template, request, redirect, url_for, session
+
 from auth.auth import login_required, permiso_requerido
-from auth.permissions import VER_ALERTAS, CREAR_ALERTAS, EDITAR_ALERTAS, ELIMINAR_ALERTAS
-from datetime import datetime
+from auth.permissions import VER_ALERTAS, CREAR_ALERTAS, ELIMINAR_ALERTAS
+from models.controlgate import (
+    create_alert,
+    delete_alert,
+    list_alerts,
+    list_people,
+)
+from utils.db_utils import get_mysql_connection
+
 
 @login_required
 @permiso_requerido(VER_ALERTAS)
 def listar_alertas():
-    """Listar todas las alertas del sistema"""
-    db = Database()
-    conn = db.conectar()
-    if not conn:
-        flash('Error de conexión a la base de datos', 'danger')
-        return render_template('alertas/listar.html', alertas=[])
-    
+    nivel = request.args.get("nivel", "").strip()
+    fecha_desde = request.args.get("fecha_desde", "")
+    fecha_hasta = request.args.get("fecha_hasta", "")
+    severity = {"alto": "HIGH", "medio": "MEDIUM", "bajo": "LOW"}.get(nivel)
     try:
-        cursor = conn.cursor(dictionary=True)
-        
-        # Obtener parámetros de filtrado
-        nivel = request.args.get('nivel', '')
-        fecha_desde = request.args.get('fecha_desde', '')
-        fecha_hasta = request.args.get('fecha_hasta', '')
-        
-        # Construir consulta base
-        query = """
-            SELECT a.*, u.nombre as usuario_nombre, v.nombre as visitante_nombre
-            FROM alertas a
-            LEFT JOIN usuarios u ON a.usuario_id = u.id
-            LEFT JOIN visitantes v ON a.visitante_id = v.id
-            WHERE 1=1
-        """
-        params = []
-        
-        # Aplicar filtros
-        if nivel:
-            query += " AND a.nivel = %s"
-            params.append(nivel)
-        
-        if fecha_desde:
-            query += " AND DATE(a.fecha) >= %s"
-            params.append(fecha_desde)
-        
-        if fecha_hasta:
-            query += " AND DATE(a.fecha) <= %s"
-            params.append(fecha_hasta)
-        
-        query += " ORDER BY a.fecha DESC"
-        
-        cursor.execute(query, params)
-        alertas = cursor.fetchall()
-        
-        # Obtener estadísticas de alertas
-        cursor.execute("""
-            SELECT 
-                COUNT(*) as total,
-                SUM(CASE WHEN nivel = 'alto' THEN 1 ELSE 0 END) as altas,
-                SUM(CASE WHEN nivel = 'medio' THEN 1 ELSE 0 END) as medias,
-                SUM(CASE WHEN nivel = 'bajo' THEN 1 ELSE 0 END) as bajas
-            FROM alertas 
-            WHERE DATE(fecha) = CURDATE()
-        """)
-        estadisticas = cursor.fetchone()
-        
-        cursor.close()
-        conn.close()
-        
-        return render_template('alertas/listar.html', 
-                             alertas=alertas,
-                             estadisticas=estadisticas,
-                             nivel_seleccionado=nivel,
-                             fecha_desde=fecha_desde,
-                             fecha_hasta=fecha_hasta)
-        
-    except Exception as e:
-        print(f"Error al listar alertas: {e}")
-        flash('Error al cargar las alertas del sistema', 'danger')
-        return render_template('alertas/listar.html', alertas=[])
+        alertas, estadisticas = list_alerts(
+            session["organization_id"], severity,
+            fecha_desde or None, fecha_hasta or None,
+        )
+    except Exception:
+        logging.exception("Error cargando alertas de MySQL v2")
+        flash("Error al cargar las alertas.", "danger")
+        alertas, estadisticas = [], {}
+    return render_template(
+        "alertas/listar.html",
+        alertas=alertas,
+        estadisticas=estadisticas,
+        nivel_seleccionado=nivel,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
+    )
+
 
 @login_required
 @permiso_requerido(CREAR_ALERTAS)
 def crear_alerta():
-    """Crear una nueva alerta manualmente"""
-    if request.method == 'POST':
-        descripcion = request.form['descripcion']
-        nivel = request.form['nivel']
-        visitante_id = request.form.get('visitante_id') or None
-        
-        db = Database()
-        conn = db.conectar()
-        if not conn:
-            flash('Error de conexión a la base de datos', 'danger')
-            return redirect(url_for('listar_alertas'))
-        
+    if request.method == "POST":
+        description = request.form.get("descripcion", "").strip()
+        severity = request.form.get("nivel", "").upper()
+        person_id = request.form.get("visitante_id") or None
+        if not description or severity not in ("HIGH", "MEDIUM", "LOW"):
+            flash("Verifique la descripción y el nivel de la alerta.", "warning")
+            return redirect(url_for("crear_alerta"))
         try:
-            cursor = conn.cursor()
-            
-            cursor.execute("""
-                INSERT INTO alertas (descripcion, nivel, usuario_id, visitante_id, fecha)
-                VALUES (%s, %s, %s, %s, NOW())
-            """, (descripcion, nivel, session['usuario_id'], visitante_id))
-            
-            conn.commit()
-            flash('Alerta creada exitosamente', 'success')
-            
-        except Exception as e:
-            conn.rollback()
-            flash(f'Error al crear alerta: {str(e)}', 'danger')
-        finally:
-            cursor.close()
-            conn.close()
-        
-        return redirect(url_for('listar_alertas'))
-    
-    # Obtener visitantes para el formulario
-    db = Database()
-    conn = db.conectar()
-    if not conn:
-        flash('Error de conexión a la base de datos', 'danger')
-        return redirect(url_for('listar_alertas'))
-    
-    cursor = conn.cursor(dictionary=True)
-    # Ordenar visitantes por ID numérico ascendente para que las listas muestren 1,2,3...
-    cursor.execute("SELECT id, nombre FROM visitantes WHERE estado = 'activo' ORDER BY id ASC")
-    visitantes = cursor.fetchall()
-    cursor.close()
-    conn.close()
-    
-    return render_template('alertas/crear.html', visitantes=visitantes)
+            create_alert(
+                session["organization_id"], description, severity,
+                session["operator_id"], int(person_id) if person_id else None,
+            )
+        except (TypeError, ValueError):
+            flash("La persona seleccionada no es válida.", "warning")
+            return redirect(url_for("crear_alerta"))
+        except Exception:
+            logging.exception("Error creando alerta en MySQL v2")
+            flash("No fue posible guardar la alerta.", "danger")
+            return redirect(url_for("crear_alerta"))
+        flash("Alerta creada exitosamente.", "success")
+        return redirect(url_for("listar_alertas"))
+
+    try:
+        visitantes = list_people(session["organization_id"], "activo", "")
+    except Exception:
+        logging.exception("Error cargando personas para la alerta")
+        flash("No fue posible cargar las personas.", "danger")
+        visitantes = []
+    return render_template("alertas/crear.html", visitantes=visitantes)
+
 
 @login_required
 @permiso_requerido(ELIMINAR_ALERTAS)
 def eliminar_alerta(id):
-    """Eliminar una alerta"""
-    db = Database()
-    conn = db.conectar()
-    if not conn:
-        flash('Error de conexión a la base de datos', 'danger')
-        return redirect(url_for('listar_alertas'))
-    
     try:
-        cursor = conn.cursor()
-        
-        # Verificar que la alerta existe
-        cursor.execute("SELECT id FROM alertas WHERE id = %s", (id,))
-        if not cursor.fetchone():
-            flash('Alerta no encontrada', 'danger')
-            return redirect(url_for('listar_alertas'))
-        
-        cursor.execute("DELETE FROM alertas WHERE id = %s", (id,))
-        conn.commit()
-        
-        flash('Alerta eliminada exitosamente', 'success')
-        
-    except Exception as e:
-        conn.rollback()
-        flash(f'Error al eliminar alerta: {str(e)}', 'danger')
-    finally:
-        cursor.close()
-        conn.close()
-    
-    return redirect(url_for('listar_alertas'))
+        deleted = delete_alert(session["organization_id"], id)
+    except Exception:
+        logging.exception("Error eliminando alerta de MySQL v2")
+        flash("No fue posible eliminar la alerta.", "danger")
+        return redirect(url_for("listar_alertas"))
+    flash(
+        "Alerta eliminada." if deleted else "Alerta no encontrada.",
+        "success" if deleted else "warning",
+    )
+    return redirect(url_for("listar_alertas"))
 
-def crear_alerta_automatica(descripcion, nivel='medio', usuario_id=None, visitante_id=None):
-    """Función para crear alertas automáticamente desde otros módulos"""
-    db = Database()
-    conn = db.conectar()
-    if not conn:
-        print("Error: No se pudo conectar a la base de datos para crear alerta")
+
+def crear_alerta_automatica(descripcion, nivel="medio", usuario_id=None,
+                            visitante_id=None):
+    severity = {"alto": "HIGH", "medio": "MEDIUM", "bajo": "LOW"}.get(
+        str(nivel or "").lower()
+    )
+    if not descripcion or not severity or not usuario_id:
+        logging.error("No se creó alerta automática: faltan datos válidos de v2.")
         return False
-    
+    conn = None
+    cursor = None
     try:
-        cursor = conn.cursor()
-        cursor.execute("""
-            INSERT INTO alertas (descripcion, nivel, usuario_id, visitante_id, fecha)
-            VALUES (%s, %s, %s, %s, NOW())
-        """, (descripcion, nivel, usuario_id, visitante_id))
-        
-        conn.commit()
+        conn = get_mysql_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT organization_id FROM operators WHERE id = %s AND is_active = 1",
+            (usuario_id,),
+        )
+        operator = cursor.fetchone()
+        if not operator:
+            logging.error("No se creó alerta automática: operador v2 no encontrado.")
+            return False
+        create_alert(
+            operator["organization_id"], descripcion, severity,
+            usuario_id, visitante_id,
+        )
         return True
-    except Exception as e:
-        print(f"Error creando alerta automática: {e}")
-        conn.rollback()
+    except Exception:
+        logging.exception("Error creando alerta automática en MySQL v2")
         return False
     finally:
-        cursor.close()
-        conn.close()
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()

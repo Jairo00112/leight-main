@@ -10,10 +10,7 @@ from .usuarios_controller import (
     listar_usuarios, agregar_usuario, editar_usuario, 
     cambiar_estado_usuario
 )
-from .roles_controller import (
-    listar_roles, crear_rol, editar_rol, eliminar_rol, 
-    obtener_permisos_rol
-)
+from .roles_controller import listar_roles
 from .alertas_controller import (
     listar_alertas, crear_alerta, eliminar_alerta, 
     crear_alerta_automatica
@@ -28,7 +25,7 @@ __all__ = [
     'listar_visitantes', 'agregar_visitante', 'editar_visitante', 'cambiar_estado_visitante',
     'control_acceso', 'listar_accesos',
     'listar_usuarios', 'agregar_usuario', 'editar_usuario', 'cambiar_estado_usuario',
-    'listar_roles', 'crear_rol', 'editar_rol', 'eliminar_rol', 'obtener_permisos_rol',
+    'listar_roles',
     'listar_alertas', 'crear_alerta', 'eliminar_alerta', 'crear_alerta_automatica',
     'generar_reporte', 'ver_reporte', 'exportar_reporte_csv', 'exportar_reporte_pdf', 'reporte_estadisticas'
 ]

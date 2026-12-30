@@ -32,7 +32,10 @@ puertas iniciales, no crea contraseñas de operadores.
   persiste una clave local en `instance/.secret_key`; en producción configúrala
   como secreto del servicio.
 - `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE`:
-  conexión a MySQL. La base predeterminada es `railway`.
+  conexión a MySQL v2. En Railway, configura estas variables en el servicio web
+  con el host y puerto TCP públicos, usuario y contraseña de la base en la otra
+  cuenta. `MYSQLHOST` contiene solo el host; `MYSQLPORT`, solo el puerto. No uses
+  referencias privadas de Railway entre cuentas.
 - `FLASK_DEBUG`: activa debug únicamente con `true`; déjalo desactivado en
   producción.
 - `FLASK_ENV=production`: fuerza el atributo `Secure` de las cookies de sesión.
@@ -44,10 +47,40 @@ No uses las credenciales de una base de datos real en el código ni las subas al
 repositorio. El `Procfile` inicia Gunicorn con dos workers y cuatro threads por
 worker.
 
-El esquema v2 no contiene tablas equivalentes para la administración legacy de
-usuarios, roles, alertas y reportes. Esas pantallas conservan sus controladores
-SQLite, pero no se autorizan desde sesiones v2 para evitar exponer datos fuera
-del tenant. El login, personas, accesos, credenciales y ocupación usan MySQL.
+Todas las funciones de la aplicación usan MySQL v2 y filtran los datos por la
+organización autenticada. Los roles son los valores fijos `ADMIN`, `SUPERVISOR`,
+`HOST` y `GUARD`; sus permisos los define la aplicación y no se editan desde la
+interfaz. Las alertas manuales y las generadas por accesos denegados se guardan
+en `system_alerts`, separadas de la bitácora inmutable `access_events`.
+
+### Actualizar una base v2 existente
+
+El esquema principal incluye `system_alerts` para instalaciones nuevas. Como la
+base existente ya fue importada antes de este cambio, enlaza Railway CLI al
+servicio web que tiene las variables de conexión y ejecuta:
+
+```powershell
+railway run python scripts/apply_v2_migrations.py
+railway run python init_db.py
+```
+
+La migración es idempotente y crea la tabla de alertas requerida por la
+aplicación; el segundo comando valida la conexión y las tablas antes del deploy.
+
+### Crear o restablecer el administrador
+
+Conecta el comando a las variables MySQL del servicio web de Railway (por
+ejemplo, después de enlazar Railway CLI al servicio correcto) y ejecuta:
+
+```powershell
+railway run python scripts/provision_v2_admin.py
+```
+
+El comando solicita nombre, correo, organización y contraseña en la terminal.
+Actualiza una cuenta existente solo si pertenece a esa organización; si no
+existe, crea un operador `ADMIN`. La contraseña se solicita sin mostrarla y no
+debe compartirse ni guardarse en el repositorio. Usa el nombre exacto de una
+organización activa ya existente.
 
 ## Privacidad y auditoría
 

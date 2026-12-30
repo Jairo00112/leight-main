@@ -119,14 +119,6 @@ app.add_url_rule(
 
 # ==================== RUTAS DE ROLES ====================
 app.add_url_rule('/roles', view_func=roles_controller.listar_roles)
-app.add_url_rule('/roles/crear', view_func=roles_controller.crear_rol, methods=['GET', 'POST'])
-app.add_url_rule('/roles/editar/<int:id>', view_func=roles_controller.editar_rol, methods=['GET', 'POST'])
-app.add_url_rule(
-    '/roles/eliminar/<int:id>',
-    view_func=roles_controller.eliminar_rol,
-    methods=['POST'],
-)
-app.add_url_rule('/roles/permisos/<int:id>', view_func=roles_controller.obtener_permisos_rol)
 
 # ==================== RUTAS DE ALERTAS ====================
 app.add_url_rule('/alertas', view_func=alertas_controller.listar_alertas)

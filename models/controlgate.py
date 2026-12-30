@@ -460,6 +460,17 @@ def process_scan(organization_id, operator_id, assigned_site_id,
                 credential_id, operator_id, direction, result, reason, now,
             ),
         )
+        if result != "APPROVED":
+            severity = "HIGH" if result in ("DENIED_INVALID", "DENIED_BLOCKED") else "MEDIUM"
+            cursor.execute(
+                """INSERT INTO system_alerts
+                   (organization_id, description, severity, operator_id, person_id)
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (
+                    organization_id, reason or "Intento de acceso denegado.",
+                    severity, operator_id, person_id,
+                ),
+            )
         if result == "APPROVED" and direction == "OUT" and person_id is not None:
             cursor.execute(
                 """UPDATE visitor_items SET status = 'EXITED', checked_out_at = %s
@@ -574,4 +585,282 @@ def get_occupancy(organization_id, site_id):
         return cursor.fetchall()
     finally:
         cursor.close()
+        conn.close()
+
+
+def list_access_events(organization_id, site_id=None, start_date=None,
+                      end_date=None, direction=None, approved=None):
+    conn = get_mysql_connection()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        query = """SELECT ae.id, ae.event_time AS fecha_hora,
+                          p.full_name AS visitante_nombre,
+                          o.full_name AS usuario_nombre,
+                          CASE ae.direction WHEN 'IN' THEN 'entrada' ELSE 'salida' END AS tipo,
+                          CASE WHEN ae.result IN ('APPROVED', 'MANUAL_OVERRIDE')
+                               THEN 1 ELSE 0 END AS autorizado,
+                          ae.result, ae.reason
+                   FROM access_events ae
+                   LEFT JOIN people p ON p.id = ae.person_id
+                   LEFT JOIN operators o ON o.id = ae.operator_id
+                   WHERE ae.organization_id = %s"""
+        params = [organization_id]
+        if site_id is not None:
+            query += " AND ae.site_id = %s"
+            params.append(site_id)
+        if start_date:
+            query += " AND DATE(ae.event_time) >= %s"
+            params.append(start_date)
+        if end_date:
+            query += " AND DATE(ae.event_time) <= %s"
+            params.append(end_date)
+        if direction in ("IN", "OUT"):
+            query += " AND ae.direction = %s"
+            params.append(direction)
+        if approved == "yes":
+            query += " AND ae.result IN ('APPROVED', 'MANUAL_OVERRIDE')"
+        elif approved == "no":
+            query += " AND ae.result NOT IN ('APPROVED', 'MANUAL_OVERRIDE')"
+        query += " ORDER BY ae.event_time DESC, ae.id DESC"
+        cursor.execute(query, tuple(params))
+        return cursor.fetchall()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+
+
+def get_report_access_events(organization_id, site_id, start_date, end_date):
+    conn = get_mysql_connection()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        query = """SELECT ae.event_time AS fecha_hora,
+                          p.full_name AS visitante,
+                          p.doc_number AS identificacion,
+                          p.company_name AS empresa,
+                          CASE ae.direction WHEN 'IN' THEN 'entrada' ELSE 'salida' END AS tipo,
+                          CASE WHEN ae.result IN ('APPROVED', 'MANUAL_OVERRIDE')
+                               THEN 1 ELSE 0 END AS autorizado,
+                          o.full_name AS guardia,
+                          ae.result, ae.reason
+                   FROM access_events ae
+                   LEFT JOIN people p ON p.id = ae.person_id
+                   LEFT JOIN operators o ON o.id = ae.operator_id
+                   WHERE ae.organization_id = %s
+                     AND DATE(ae.event_time) BETWEEN %s AND %s"""
+        params = [organization_id, start_date, end_date]
+        if site_id is not None:
+            query += " AND ae.site_id = %s"
+            params.append(site_id)
+        query += " ORDER BY ae.event_time DESC, ae.id DESC"
+        cursor.execute(query, tuple(params))
+        return cursor.fetchall()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+
+
+def get_access_report_statistics(organization_id, site_id, start_date, end_date):
+    conn = get_mysql_connection()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        query = """SELECT COUNT(*) AS total_accesos,
+                          COALESCE(SUM(CASE WHEN result IN ('APPROVED', 'MANUAL_OVERRIDE')
+                                            THEN 1 ELSE 0 END), 0) AS accesos_autorizados,
+                          COALESCE(SUM(CASE WHEN result NOT IN ('APPROVED', 'MANUAL_OVERRIDE')
+                                            THEN 1 ELSE 0 END), 0) AS accesos_denegados,
+                          COUNT(DISTINCT person_id) AS visitantes_unicos,
+                          COALESCE(SUM(CASE WHEN direction = 'IN' THEN 1 ELSE 0 END), 0)
+                              AS total_entradas,
+                          COALESCE(SUM(CASE WHEN direction = 'OUT' THEN 1 ELSE 0 END), 0)
+                              AS total_salidas
+                   FROM access_events
+                   WHERE organization_id = %s
+                     AND DATE(event_time) BETWEEN %s AND %s"""
+        params = [organization_id, start_date, end_date]
+        if site_id is not None:
+            query += " AND site_id = %s"
+            params.append(site_id)
+        cursor.execute(query, tuple(params))
+        return cursor.fetchone()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+
+
+def get_general_report_statistics(organization_id, site_id):
+    conn = get_mysql_connection()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            """SELECT COUNT(*) AS total FROM people
+               WHERE organization_id = %s AND status = 'ACTIVE'""",
+            (organization_id,),
+        )
+        statistics = {"visitantes_activos": cursor.fetchone()["total"]}
+        cursor.execute(
+            """SELECT COUNT(*) AS total FROM operators
+               WHERE organization_id = %s AND is_active = 1""",
+            (organization_id,),
+        )
+        statistics["usuarios_activos"] = cursor.fetchone()["total"]
+        site_sql = " AND site_id = %s" if site_id is not None else ""
+        event_params = [organization_id]
+        if site_id is not None:
+            event_params.append(site_id)
+        cursor.execute(
+            """SELECT COUNT(*) AS total FROM access_events
+               WHERE organization_id = %s AND DATE(event_time) = CURDATE()""" + site_sql,
+            tuple(event_params),
+        )
+        statistics["accesos_hoy"] = cursor.fetchone()["total"]
+        cursor.execute(
+            """SELECT COUNT(*) AS total FROM system_alerts
+               WHERE organization_id = %s AND DATE(created_at) = CURDATE()""",
+            (organization_id,),
+        )
+        statistics["alertas_hoy"] = cursor.fetchone()["total"]
+        cursor.execute(
+            """SELECT COUNT(*) AS total FROM credentials
+               WHERE organization_id = %s AND is_active = 1
+                 AND valid_from <= NOW() AND valid_until > NOW()""",
+            (organization_id,),
+        )
+        statistics["credenciales_activas"] = cursor.fetchone()["total"]
+        cursor.execute(
+            """SELECT DATE(event_time) AS fecha, COUNT(*) AS total,
+                      SUM(CASE WHEN direction = 'IN' THEN 1 ELSE 0 END) AS entradas,
+                      SUM(CASE WHEN direction = 'OUT' THEN 1 ELSE 0 END) AS salidas,
+                      SUM(CASE WHEN result NOT IN ('APPROVED', 'MANUAL_OVERRIDE')
+                               THEN 1 ELSE 0 END) AS denegados
+               FROM access_events
+               WHERE organization_id = %s""" + site_sql + """
+                 AND event_time >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+               GROUP BY DATE(event_time) ORDER BY fecha DESC""",
+            tuple(event_params),
+        )
+        accesses_by_day = cursor.fetchall()
+        cursor.execute(
+            """SELECT p.full_name AS nombre, p.company_name AS empresa,
+                      COUNT(*) AS total_visitas
+               FROM access_events ae
+               JOIN people p ON p.id = ae.person_id
+               WHERE ae.organization_id = %s AND ae.direction = 'IN'
+                 AND ae.result IN ('APPROVED', 'MANUAL_OVERRIDE')""" +
+            (" AND ae.site_id = %s" if site_id is not None else "") + """
+               GROUP BY p.id, p.full_name, p.company_name
+               ORDER BY total_visitas DESC LIMIT 10""",
+            tuple(event_params),
+        )
+        frequent_visitors = cursor.fetchall()
+        return statistics, accesses_by_day, frequent_visitors
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+
+
+def list_alerts(organization_id, severity=None, start_date=None, end_date=None):
+    conn = get_mysql_connection()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        query = """SELECT a.id, a.description AS descripcion,
+                          LOWER(a.severity) AS nivel, a.created_at AS fecha,
+                          o.full_name AS usuario_nombre, p.full_name AS visitante_nombre
+                   FROM system_alerts a
+                   LEFT JOIN operators o ON o.id = a.operator_id
+                   LEFT JOIN people p ON p.id = a.person_id
+                   WHERE a.organization_id = %s"""
+        params = [organization_id]
+        if severity:
+            query += " AND a.severity = %s"
+            params.append(severity.upper())
+        if start_date:
+            query += " AND DATE(a.created_at) >= %s"
+            params.append(start_date)
+        if end_date:
+            query += " AND DATE(a.created_at) <= %s"
+            params.append(end_date)
+        query += " ORDER BY a.created_at DESC, a.id DESC"
+        cursor.execute(query, tuple(params))
+        alerts = cursor.fetchall()
+        cursor.execute(
+            """SELECT COUNT(*) AS total,
+                      SUM(CASE WHEN severity = 'HIGH' THEN 1 ELSE 0 END) AS altas,
+                      SUM(CASE WHEN severity = 'MEDIUM' THEN 1 ELSE 0 END) AS medias,
+                      SUM(CASE WHEN severity = 'LOW' THEN 1 ELSE 0 END) AS bajas
+               FROM system_alerts
+               WHERE organization_id = %s AND DATE(created_at) = CURDATE()""",
+            (organization_id,),
+        )
+        return alerts, cursor.fetchone()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+
+
+def create_alert(organization_id, description, severity, operator_id, person_id=None):
+    conn = get_mysql_connection()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            """SELECT id FROM operators
+               WHERE id = %s AND organization_id = %s AND is_active = 1""",
+            (operator_id, organization_id),
+        )
+        if cursor.fetchone() is None:
+            raise ValueError("El operador no pertenece a la organización activa.")
+        if person_id is not None:
+            cursor.execute(
+                """SELECT id FROM people
+                   WHERE id = %s AND organization_id = %s""",
+                (person_id, organization_id),
+            )
+            if cursor.fetchone() is None:
+                raise ValueError("La persona no pertenece a la organización.")
+        cursor.close()
+        cursor = conn.cursor()
+        cursor.execute(
+            """INSERT INTO system_alerts
+               (organization_id, description, severity, operator_id, person_id)
+               VALUES (%s, %s, %s, %s, %s)""",
+            (organization_id, description, severity.upper(), operator_id, person_id),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+
+
+def delete_alert(organization_id, alert_id):
+    conn = get_mysql_connection()
+    cursor = None
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "DELETE FROM system_alerts WHERE organization_id = %s AND id = %s",
+            (organization_id, alert_id),
+        )
+        conn.commit()
+        return cursor.rowcount == 1
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
         conn.close()

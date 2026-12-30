@@ -61,10 +61,24 @@
                             </a>
                         </li>
                         {% endif %}
+                        {% if 'acceso.ver_registro_accesos' in usuario_actual.permisos %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'listar_accesos' %}active{% endif %}" href="{{ url_for('listar_accesos') }}">
+                                <i class="bi bi-clock-history"></i> Historial
+                            </a>
+                        </li>
+                        {% endif %}
                         {% if 'usuarios.ver_usuarios' in usuario_actual.permisos %}
                         <li class="nav-item">
                             <a class="nav-link {% if request.endpoint == 'listar_usuarios' %}active{% endif %}" href="{{ url_for('listar_usuarios') }}">
                                 <i class="bi bi-person-gear"></i> Usuarios
+                            </a>
+                        </li>
+                        {% endif %}
+                        {% if 'configuracion.gestionar_roles' in usuario_actual.permisos %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.endpoint == 'listar_roles' %}active{% endif %}" href="{{ url_for('listar_roles') }}">
+                                <i class="bi bi-shield-check"></i> Roles
                             </a>
                         </li>
                         {% endif %}

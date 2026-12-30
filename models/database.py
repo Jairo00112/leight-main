@@ -1,24 +1,31 @@
-import sqlite3
 import logging
-from utils.db_utils import get_connection
+from utils.db_utils import get_mysql_connection
 import hashlib
 import hmac
-from datetime import datetime
 import config
-from typing import Any, Dict, cast, Optional
+from typing import Optional
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
 class Database:
     def __init__(self, db_config: Optional[dict] = None):
-        self.config = db_config or {'database': str(config.DATABASE_PATH)}
+        self.config = db_config or {
+            "host": config.MYSQLHOST,
+            "port": config.MYSQLPORT,
+            "database": config.MYSQLDATABASE,
+        }
 
     def conectar(self):
-        """Establecer conexión con la base de datos SQLite local."""
+        """Establecer conexión con la base de datos MySQL v2."""
         try:
-            return get_connection()
-        except sqlite3.Error:
-            logging.exception("Error al conectar con SQLite (%s)", self.config.get('database'))
+            return get_mysql_connection()
+        except Exception:
+            logging.exception(
+                "Error al conectar con MySQL (%s:%s/%s)",
+                self.config.get("host"),
+                self.config.get("port"),
+                self.config.get("database"),
+            )
             return None
     
     @staticmethod
@@ -39,45 +46,12 @@ class Database:
         return not hash_almacenado.startswith(('pbkdf2:', 'scrypt:'))
 
 def obtener_permisos_usuario(usuario_id):
-    """Obtener todos los permisos de un usuario basado en su rol"""
+    """Return permissions for the authenticated v2 operator's fixed role."""
     from flask import has_request_context, session
     if (has_request_context() and session.get("organization_id")
             and session.get("operator_id") == usuario_id):
         return _permisos_rol_controlgate(session.get("role"))
-
-    db = Database()
-    conn = db.conectar()
-    if not conn:
-        return []
-    
-    cursor = None
-    try:
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT p.nombre, p.modulo 
-            FROM usuarios u
-            JOIN roles r ON u.rol_id = r.id
-            JOIN rol_permisos rp ON r.id = rp.rol_id
-            JOIN permisos p ON rp.permiso_id = p.id
-            WHERE u.id = %s AND u.estado = 'activo'
-        """, (usuario_id,))
-        permisos = cursor.fetchall()
-        # Forzar tipo dict para el analizador estático y permitir indexación por claves
-        permisos = [cast(Dict[str, Any], p) for p in permisos] if permisos else []
-        return [f"{p['modulo']}.{p['nombre']}" for p in permisos]
-    except sqlite3.Error:
-        logging.exception("Error al obtener permisos")
-        return []
-    finally:
-        try:
-            if cursor is not None:
-                cursor.close()
-        except Exception:
-            pass
-        try:
-            conn.close()
-        except Exception:
-            pass
+    return []
 
 def tiene_permiso(usuario_id, permiso_requerido):
     """Verificar si un usuario tiene un permiso específico"""
@@ -88,13 +62,22 @@ def tiene_permiso(usuario_id, permiso_requerido):
 def _permisos_rol_controlgate(role):
     permisos = {
         "ADMIN": (
-            "dashboard.ver_dashboard",
-            "visitantes.ver_visitantes", "visitantes.crear_visitantes",
-            "visitantes.editar_visitantes", "visitantes.eliminar_visitantes",
-            "visitantes.cambiar_estado_visitantes", "visitantes.generar_credenciales",
+            "dashboard.ver_dashboard", "visitantes.ver_visitantes",
+            "visitantes.crear_visitantes", "visitantes.editar_visitantes",
+            "visitantes.eliminar_visitantes", "visitantes.cambiar_estado_visitantes",
+            "visitantes.generar_credenciales", "acceso.control_acceso",
+            "acceso.ver_registro_accesos", "usuarios.ver_usuarios",
+            "usuarios.crear_usuarios", "usuarios.editar_usuarios",
+            "usuarios.cambiar_estado_usuarios", "alertas.ver_alertas",
+            "alertas.crear_alertas", "alertas.eliminar_alertas",
+            "reportes.ver_reportes", "reportes.generar_reportes",
+            "reportes.exportar_reportes", "configuracion.gestionar_roles",
         ),
         "SUPERVISOR": (
             "dashboard.ver_dashboard", "visitantes.ver_visitantes",
+            "acceso.ver_registro_accesos", "alertas.ver_alertas",
+            "reportes.ver_reportes", "reportes.generar_reportes",
+            "reportes.exportar_reportes",
         ),
         "HOST": (
             "dashboard.ver_dashboard", "visitantes.ver_visitantes",
@@ -102,7 +85,8 @@ def _permisos_rol_controlgate(role):
         ),
         "GUARD": (
             "dashboard.ver_dashboard", "visitantes.ver_visitantes",
-            "visitantes.crear_visitantes",
+            "visitantes.crear_visitantes", "acceso.control_acceso",
+            "acceso.ver_registro_accesos",
         ),
     }
     return list(permisos.get(role, ()))
@@ -123,40 +107,4 @@ def obtener_usuario_actual():
             "role": session.get("role"),
             "permisos": _permisos_rol_controlgate(session.get("role")),
         }
-    if 'usuario_id' not in session:
-        return None
-    
-    db = Database()
-    conn = db.conectar()
-    if not conn:
-        return None
-    
-    cursor = None
-    try:
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("""
-            SELECT u.*, r.nombre as rol_nombre, r.descripcion as rol_descripcion
-            FROM usuarios u 
-            JOIN roles r ON u.rol_id = r.id 
-            WHERE u.id = %s AND u.estado = 'activo'
-        """, (session['usuario_id'],))
-        
-        usuario = cursor.fetchone()
-        if usuario:
-            # Forzar tipo dict para el analizador estático y permitir asignaciones
-            usuario = cast(Dict[str, Any], usuario)
-            usuario['permisos'] = obtener_permisos_usuario(usuario.get('id'))
-        return usuario
-    except Exception as e:
-        print(f"Error al obtener usuario actual: {e}")
-        return None
-    finally:
-        try:
-            if cursor is not None:
-                cursor.close()
-        except Exception:
-            pass
-        try:
-            conn.close()
-        except Exception:
-            pass
+    return None

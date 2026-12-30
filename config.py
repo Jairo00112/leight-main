@@ -9,11 +9,6 @@ BASE_DIR = Path(__file__).resolve().parent
 INSTANCE_DIR = BASE_DIR / "instance"
 INSTANCE_DIR.mkdir(exist_ok=True)
 
-DATABASE_PATH = Path(os.environ.get(
-    "DATABASE_PATH",
-    str(INSTANCE_DIR / "control_acceso.sqlite3"),
-))
-
 def _load_secret_key():
     environment_key = os.environ.get("SECRET_KEY")
     if environment_key:
