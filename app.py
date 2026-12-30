@@ -99,6 +99,12 @@ app.add_url_rule('/logout', view_func=auth_controller.logout, methods=['POST'])
 
 # ==================== RUTAS DEL DASHBOARD ====================
 app.add_url_rule('/dashboard', view_func=dashboard_controller.dashboard)
+app.add_url_rule(
+    '/api/dashboard/metrics',
+    view_func=dashboard_controller.dashboard_metrics,
+    endpoint='dashboard_metrics',
+    methods=['GET'],
+)
 app.add_url_rule('/evacuacion', view_func=controlgate_controller.evacuacion)
 app.add_url_rule(
     '/api/people/lookup',

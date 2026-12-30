@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from app import app
 
@@ -46,6 +47,25 @@ class SecurityControlTests(unittest.TestCase):
         self.assertEqual(response.get_json(), {
             "error": "Demasiadas solicitudes. Inténtalo de nuevo más tarde."
         })
+
+    def test_dashboard_metrics_endpoint_returns_only_metric_counts(self):
+        metrics = {
+            "inside_count": 4,
+            "entries_today": 12,
+            "denied_today": 2,
+        }
+        client = app.test_client()
+        with client.session_transaction() as browser_session:
+            browser_session.update(usuario_id=12, organization_id=3, site_id=7)
+
+        with patch(
+            "controllers.dashboard_controller.get_dashboard_metrics",
+            return_value=metrics,
+        ):
+            response = client.get("/api/dashboard/metrics")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), metrics)
 
 
 if __name__ == "__main__":

@@ -10,11 +10,12 @@
     </a>
 </div>
 
-<div class="row">
+<div class="row" id="dashboard-metrics"
+     data-metrics-url="{{ url_for('dashboard_metrics') }}">
     <div class="col-12 col-md-4 mb-3">
         <div class="card h-100 shadow" style="background:#3A506B;color:#F4F4F4;">
             <div class="card-body d-flex justify-content-between align-items-center">
-                <div><h6>Personas dentro ahora</h6><div class="display-6 fw-bold">{{ estadisticas.inside_count }}</div></div>
+                <div><h6>Personas dentro ahora</h6><div class="display-6 fw-bold" data-dashboard-metric="inside_count">{{ estadisticas.inside_count }}</div></div>
                 <i class="bi bi-people fs-1" style="color:#5BC0BE;"></i>
             </div>
         </div>
@@ -22,7 +23,7 @@
     <div class="col-12 col-md-4 mb-3">
         <div class="card h-100 shadow" style="background:#5BC0BE;color:#F4F4F4;">
             <div class="card-body d-flex justify-content-between align-items-center">
-                <div><h6>Ingresos de hoy</h6><div class="display-6 fw-bold">{{ estadisticas.entries_today }}</div></div>
+                <div><h6>Ingresos de hoy</h6><div class="display-6 fw-bold" data-dashboard-metric="entries_today">{{ estadisticas.entries_today }}</div></div>
                 <i class="bi bi-door-open fs-1"></i>
             </div>
         </div>
@@ -30,7 +31,7 @@
     <div class="col-12 col-md-4 mb-3">
         <div class="card h-100 shadow" style="background:#D90429;color:#fff;">
             <div class="card-body d-flex justify-content-between align-items-center">
-                <div><h6>Alertas / Denegados hoy</h6><div class="display-6 fw-bold">{{ estadisticas.denied_today }}</div></div>
+                <div><h6>Alertas / Denegados hoy</h6><div class="display-6 fw-bold" data-dashboard-metric="denied_today">{{ estadisticas.denied_today }}</div></div>
                 <i class="bi bi-exclamation-triangle fs-1"></i>
             </div>
         </div>
@@ -146,7 +147,6 @@
             scanResult.textContent = result.approved
                 ? `Acceso aprobado${result.person ? ': ' + result.person : ''}.`
                 : (result.reason || result.error || 'Acceso denegado.');
-            if (response.ok && result.approved) window.setTimeout(() => location.reload(), 700);
         } catch (error) {
             scanResult.className = 'alert alert-danger mt-3';
             scanResult.textContent = 'No fue posible comunicarse con el servidor.';
@@ -166,7 +166,9 @@
                 );
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.error || 'No se pudo registrar la salida.');
-                location.reload();
+                button.classList.remove('btn-danger');
+                button.classList.add('btn-success');
+                button.textContent = 'Salida registrada';
             } catch (error) {
                 window.alert(error.message);
                 button.disabled = false;

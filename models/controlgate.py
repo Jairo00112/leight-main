@@ -278,35 +278,57 @@ def _site_clause(site_id, column="site_id"):
     return " AND {} = %s".format(column), (site_id,)
 
 
+def _get_dashboard_metrics(cursor, organization_id, site_id):
+    site_filter, site_params = _site_clause(site_id, "site_id")
+    cursor.execute(
+        """SELECT COUNT(*) AS total FROM v_current_occupancy
+           WHERE organization_id = %s""" + site_filter,
+        (organization_id,) + site_params,
+    )
+    inside_count = cursor.fetchone()["total"]
+    cursor.execute(
+        """SELECT COUNT(*) AS total FROM access_events
+           WHERE organization_id = %s AND direction = 'IN'
+             AND result IN ('APPROVED', 'MANUAL_OVERRIDE')
+             AND DATE(event_time) = %s""" + site_filter,
+        (organization_id, _today()) + site_params,
+    )
+    entries_today = cursor.fetchone()["total"]
+    cursor.execute(
+        """SELECT COUNT(*) AS total FROM access_events
+           WHERE organization_id = %s
+             AND result IN ('DENIED_EXPIRED', 'DENIED_SCHEDULE',
+                            'DENIED_BLOCKED', 'DENIED_INVALID')
+             AND DATE(event_time) = %s""" + site_filter,
+        (organization_id, _today()) + site_params,
+    )
+    denied_today = cursor.fetchone()["total"]
+    return {
+        "inside_count": inside_count,
+        "entries_today": entries_today,
+        "denied_today": denied_today,
+    }
+
+
+def get_dashboard_metrics(organization_id, site_id):
+    conn = get_mysql_connection()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        return _get_dashboard_metrics(cursor, organization_id, site_id)
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+
+
 def get_dashboard_data(organization_id, site_id, assigned_door_id):
     conn = get_mysql_connection()
     cursor = None
     try:
         cursor = conn.cursor(dictionary=True)
         site_filter, site_params = _site_clause(site_id, "site_id")
-        cursor.execute(
-            """SELECT COUNT(*) AS total FROM v_current_occupancy
-               WHERE organization_id = %s""" + site_filter,
-            (organization_id,) + site_params,
-        )
-        inside_count = cursor.fetchone()["total"]
-        cursor.execute(
-            """SELECT COUNT(*) AS total FROM access_events
-               WHERE organization_id = %s AND direction = 'IN'
-                 AND result IN ('APPROVED', 'MANUAL_OVERRIDE')
-                 AND DATE(event_time) = %s""" + site_filter,
-            (organization_id, _today()) + site_params,
-        )
-        entries_today = cursor.fetchone()["total"]
-        cursor.execute(
-            """SELECT COUNT(*) AS total FROM access_events
-               WHERE organization_id = %s
-                 AND result IN ('DENIED_EXPIRED', 'DENIED_SCHEDULE',
-                                'DENIED_BLOCKED', 'DENIED_INVALID')
-                 AND DATE(event_time) = %s""" + site_filter,
-            (organization_id, _today()) + site_params,
-        )
-        denied_today = cursor.fetchone()["total"]
+        metrics = _get_dashboard_metrics(cursor, organization_id, site_id)
         cursor.execute(
             """SELECT occupancy.person_id, occupancy.doc_type,
                       occupancy.doc_number, occupancy.full_name,
@@ -338,9 +360,7 @@ def get_dashboard_data(organization_id, site_id, assigned_door_id):
         cursor.execute(door_sql, tuple(door_params))
         doors = cursor.fetchall()
         return {
-            "inside_count": inside_count,
-            "entries_today": entries_today,
-            "denied_today": denied_today,
+            **metrics,
             "people_inside": people_inside,
             "doors": doors,
         }
