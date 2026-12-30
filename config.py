@@ -8,11 +8,20 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 INSTANCE_DIR = BASE_DIR / "instance"
 INSTANCE_DIR.mkdir(exist_ok=True)
+IS_PRODUCTION = (
+    os.environ.get("FLASK_ENV", "").strip().lower() == "production"
+    or bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME", "").strip())
+)
 
 def _load_secret_key():
-    environment_key = os.environ.get("SECRET_KEY")
+    environment_key = os.environ.get("SECRET_KEY", "").strip()
     if environment_key:
         return environment_key
+    if IS_PRODUCTION:
+        raise RuntimeError(
+            "SECRET_KEY es obligatorio en producción. "
+            "Configúrelo en las variables del servicio."
+        )
 
     key_path = INSTANCE_DIR / ".secret_key"
     try:
@@ -30,8 +39,7 @@ DEBUG = os.environ.get("FLASK_DEBUG", "").strip().lower() in {
 
 PERMANENT_SESSION_LIFETIME = timedelta(hours=24)
 SESSION_COOKIE_SECURE = (
-    os.environ.get("FLASK_ENV", "").strip().lower() == "production"
-    or bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME", "").strip())
+    IS_PRODUCTION
 )
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"

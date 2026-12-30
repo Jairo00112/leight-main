@@ -28,18 +28,19 @@ puertas iniciales, no crea contraseñas de operadores.
 
 ## Configuración
 
-- `SECRET_KEY`: clave para firmar las sesiones. Si no está definida, se genera y
-  persiste una clave local en `instance/.secret_key`; en producción configúrala
-  como secreto del servicio.
+- `SECRET_KEY`: clave para firmar las sesiones. En desarrollo local, si no está
+  definida, se genera en `instance/.secret_key`. En producción es obligatoria:
+  configúrala como variable secreta estable del servicio antes de desplegar.
 - `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE`:
   conexión a MySQL v2. En Railway, configura estas variables en el servicio web
   con el host y puerto TCP públicos, usuario y contraseña de la base en la otra
   cuenta. `MYSQLHOST` contiene solo el host; `MYSQLPORT`, solo el puerto. No uses
   referencias privadas de Railway entre cuentas.
-- `FLASK_DEBUG`: activa debug únicamente con `true`; déjalo desactivado en
-  producción.
-- `FLASK_ENV=production`: fuerza el atributo `Secure` de las cookies de sesión.
-  Las cookies también son `HttpOnly` y `SameSite=Lax`.
+- `FLASK_DEBUG`: activa debug con `1`, `true`, `yes` u `on`; déjalo desactivado
+  en producción.
+- `FLASK_ENV=production`: activa el atributo `Secure` de las cookies de sesión.
+  Railway también lo activa automáticamente. Las cookies son `HttpOnly` y
+  `SameSite=Lax`.
 - `APP_TIMEZONE`: zona horaria IANA para fechas de la aplicación; predeterminada
   `America/Bogota`.
 
