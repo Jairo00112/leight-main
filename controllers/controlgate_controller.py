@@ -53,6 +53,8 @@ def lookup_person_api():
 @_api_required(ACCESS_ROLES)
 def access_scan_api():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "El cuerpo de la solicitud debe ser un objeto JSON."}), 400
     code = str(data.get("code", "")).strip()
     direction = str(data.get("direction", "")).upper()
     door_id = data.get("door_id")
@@ -91,7 +93,7 @@ def quick_exit_api(person_id):
 
 
 def evacuacion():
-    if not session.get("operator_id"):
+    if not session.get("operator_id") or not session.get("organization_id"):
         abort(401)
     try:
         occupancy = get_occupancy(

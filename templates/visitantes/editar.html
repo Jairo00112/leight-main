@@ -21,31 +21,31 @@
                         <div class="col-md-4 mb-3">
                             <label for="nombre" class="form-label" style="color:#F4F4F4;">Nombre Completo *</label>
                             <input type="text" class="form-control" id="nombre" name="nombre" 
-                                   value="{{ visitante.nombre }}" required style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
+                                   value="{{ visitante.nombre }}" maxlength="150" required style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
                         </div>
                         <div class="col-md-4 mb-3">
                             <label for="identificacion" class="form-label" style="color:#F4F4F4;">Identificación *</label>
                             <input type="text" class="form-control" id="identificacion" name="identificacion" 
-                                   value="{{ visitante.identificacion }}" required style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
+                                   value="{{ visitante.identificacion }}" maxlength="30" required style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label for="telefono" class="form-label" style="color:#F4F4F4;">Teléfono</label>
                         <input type="tel" class="form-control" id="telefono" name="telefono"
-                               value="{{ visitante.telefono or '' }}" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
+                               value="{{ visitante.telefono or '' }}" maxlength="30" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
                     </div>
                     
                     <div class="mb-3">
                         <label for="email" class="form-label" style="color:#F4F4F4;">Correo electrónico</label>
                         <input type="email" class="form-control" id="email" name="email"
-                               value="{{ visitante.email or '' }}">
+                               value="{{ visitante.email or '' }}" maxlength="150">
                     </div>
 
                     <div class="mb-3">
                         <label for="empresa" class="form-label" style="color:#F4F4F4;">Empresa</label>
                         <input type="text" class="form-control" id="empresa" name="empresa" 
-                               value="{{ visitante.empresa or '' }}" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
+                               value="{{ visitante.empresa or '' }}" maxlength="150" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
                     </div>
                     
                     <div class="d-flex gap-2">

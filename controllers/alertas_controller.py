@@ -11,20 +11,35 @@ from models.controlgate import (
     list_people,
 )
 from utils.db_utils import get_mysql_connection
+from utils.time_utils import parse_date_input
 
 
 @login_required
 @permiso_requerido(VER_ALERTAS)
 def listar_alertas():
     nivel = request.args.get("nivel", "").strip()
-    fecha_desde = request.args.get("fecha_desde", "")
-    fecha_hasta = request.args.get("fecha_hasta", "")
+    fecha_desde = request.args.get("fecha_desde", "").strip()
+    fecha_hasta = request.args.get("fecha_hasta", "").strip()
+    if nivel not in ("", "alto", "medio", "bajo"):
+        flash("Seleccione un nivel de alerta válido.", "warning")
+        nivel = ""
     severity = {"alto": "HIGH", "medio": "MEDIUM", "bajo": "LOW"}.get(nivel)
     try:
+        start_date = parse_date_input(fecha_desde) if fecha_desde else None
+        end_date = parse_date_input(fecha_hasta) if fecha_hasta else None
+        if start_date and end_date and end_date < start_date:
+            raise ValueError("La fecha final debe ser igual o posterior a la inicial.")
+        fecha_desde = start_date.isoformat() if start_date else ""
+        fecha_hasta = end_date.isoformat() if end_date else ""
         alertas, estadisticas = list_alerts(
             session["organization_id"], severity,
-            fecha_desde or None, fecha_hasta or None,
+            start_date, end_date,
         )
+    except ValueError as error:
+        flash(str(error), "warning")
+        alertas, estadisticas = [], {}
+        fecha_desde = ""
+        fecha_hasta = ""
     except Exception:
         logging.exception("Error cargando alertas de MySQL v2")
         flash("Error al cargar las alertas.", "danger")
@@ -46,7 +61,8 @@ def crear_alerta():
         description = request.form.get("descripcion", "").strip()
         severity = request.form.get("nivel", "").upper()
         person_id = request.form.get("visitante_id") or None
-        if not description or severity not in ("HIGH", "MEDIUM", "LOW"):
+        if (not description or len(description) > 255
+                or severity not in ("HIGH", "MEDIUM", "LOW")):
             flash("Verifique la descripción y el nivel de la alerta.", "warning")
             return redirect(url_for("crear_alerta"))
         try:

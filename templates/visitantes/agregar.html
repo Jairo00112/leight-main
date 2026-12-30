@@ -29,29 +29,29 @@
                         <div class="col-12 col-md-4 mb-3">
                             <label for="identificacion" class="form-label">Número de documento *</label>
                             <input class="form-control" id="identificacion" name="identificacion"
-                                   value="{{ form_data.doc_number }}" data-autofocus required
+                                   value="{{ form_data.doc_number }}" maxlength="30" data-autofocus required
                                    autocomplete="off">
                             <div id="autocompletado-aviso" class="form-text" role="status" aria-live="polite"></div>
                         </div>
                         <div class="col-12 col-md-5 mb-3">
                             <label for="nombre" class="form-label">Nombre completo *</label>
                             <input class="form-control" id="nombre" name="nombre"
-                                   value="{{ form_data.full_name }}" required>
+                                   value="{{ form_data.full_name }}" maxlength="150" required>
                         </div>
                         <div class="col-12 col-md-6 mb-3">
                             <label for="telefono" class="form-label">Teléfono</label>
                             <input class="form-control" id="telefono" name="telefono"
-                                   value="{{ form_data.phone }}" type="tel">
+                                   value="{{ form_data.phone }}" maxlength="30" type="tel">
                         </div>
                         <div class="col-12 col-md-6 mb-3">
                             <label for="email" class="form-label">Correo electrónico</label>
                             <input class="form-control" id="email" name="email"
-                                   value="{{ form_data.email }}" type="email">
+                                   value="{{ form_data.email }}" maxlength="150" type="email">
                         </div>
                         <div class="col-12 col-md-6 mb-3">
                             <label for="empresa" class="form-label">Empresa</label>
                             <input class="form-control" id="empresa" name="empresa"
-                                   value="{{ form_data.company_name }}">
+                                   value="{{ form_data.company_name }}" maxlength="150">
                         </div>
                         <div class="col-12 col-md-6 mb-3">
                             <label for="person_type" class="form-label">Tipo de persona *</label>
@@ -69,17 +69,17 @@
                             <div class="col-12 col-md-4 mb-2">
                                 <label for="item_type" class="form-label">Tipo</label>
                                 <input class="form-control" id="item_type" name="item_type"
-                                       value="{{ form_data.item_type }}" placeholder="Portátil, herramienta...">
+                                       value="{{ form_data.item_type }}" maxlength="80" placeholder="Portátil, herramienta...">
                             </div>
                             <div class="col-12 col-md-4 mb-2">
                                 <label for="brand_model" class="form-label">Marca / modelo</label>
                                 <input class="form-control" id="brand_model" name="brand_model"
-                                       value="{{ form_data.brand_model }}">
+                                       value="{{ form_data.brand_model }}" maxlength="100">
                             </div>
                             <div class="col-12 col-md-4 mb-2">
                                 <label for="serial_number" class="form-label">Serial</label>
                                 <input class="form-control" id="serial_number" name="serial_number"
-                                       value="{{ form_data.serial_number }}">
+                                       value="{{ form_data.serial_number }}" maxlength="100">
                             </div>
                         </div>
                     </fieldset>

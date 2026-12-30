@@ -1,40 +1,40 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="login-container my-3">
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-12 col-md-7 col-lg-5">
-                <div class="login-card p-3 p-md-4 shadow">
-                    <div class="text-center mb-4">
-                        <span class="d-inline-block p-3 rounded-circle mb-2" style="background:linear-gradient(135deg,#3A506B,#5BC0BE);">
-                            <i class="bi bi-shield-lock" style="font-size:clamp(1.8rem, 4vw, 2.2rem);color:#F4F4F4;"></i>
-                        </span>
-                        <h3 class="fw-bold mb-0" style="color:#5BC0BE;letter-spacing:1px;font-size:clamp(1.5rem, 3vw, 2rem);">{{ organization_name or company_name }}</h3>
-                    </div>
-                    <h5 class="text-center mb-4" style="color:#F4F4F4;">Iniciar Sesión</h5>
-                    <p class="small text-center text-secondary mb-3">
-                        Tratamos los datos personales para la seguridad y el control de acceso,
-                        conforme a la Ley 1581 de 2012.
-                    </p>
-                    <form method="post">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <div class="mb-3">
-                                        <label for="correo" class="form-label" style="color:#F4F4F4;">Correo Electrónico</label>
-                                        <input type="email" class="form-control" id="correo" name="correo" required placeholder="usuario@ejemplo.com" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="contrasena" class="form-label" style="color:#F4F4F4;">Contraseña</label>
-                                        <input type="password" class="form-control" id="contrasena" name="contrasena" required placeholder="Ingrese su contraseña" style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
-                                    </div>
-                                    <div class="mb-3 form-check">
-                                        <input type="checkbox" class="form-check-input" id="recordar" name="recordar" style="border-color:#5BC0BE;">
-                                        <label class="form-check-label" for="recordar" style="color:#F4F4F4;">Recordar sesión</label>
-                                    </div>
-                        <button type="submit" class="btn btn-primary w-100 py-2" style="background:linear-gradient(90deg,#3A506B,#5BC0BE);color:#F4F4F4;">Iniciar Sesión</button>
-                    </form>
-                        </div>
-                    </div>
-                </div>
-            </div>
+<div class="login-container">
+    <div class="login-card p-4 p-md-5">
+        <div class="text-center mb-4">
+            <div class="login-brand-mark mb-3"><i class="bi bi-shield-lock-fill"></i></div>
+            <h1 class="h3 fw-bold mb-1">ControlGate</h1>
+            <p class="text-muted mb-0">Sistema Empresarial de Control de Acceso</p>
         </div>
+        {% if organization_name %}
+        <div class="text-center small text-muted mb-4">{{ organization_name }}</div>
+        {% endif %}
+        <h2 class="h5 text-center mb-4">Iniciar sesión</h2>
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+                <label for="correo" class="form-label">Correo electrónico</label>
+                <input type="email" class="form-control" id="correo" name="correo"
+                       required autocomplete="username" placeholder="usuario@empresa.com">
+            </div>
+            <div class="mb-3">
+                <label for="contrasena" class="form-label">Contraseña</label>
+                <input type="password" class="form-control" id="contrasena" name="contrasena"
+                       required autocomplete="current-password" placeholder="Ingrese su contraseña">
+            </div>
+            <div class="form-check mb-4">
+                <input type="checkbox" class="form-check-input" id="recordar" name="recordar">
+                <label class="form-check-label" for="recordar">Mantener sesión iniciada</label>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 py-2">
+                <i class="bi bi-box-arrow-in-right me-2"></i>Iniciar sesión
+            </button>
+        </form>
+        <p class="privacy-note text-center mt-4 mb-0">
+            Tratamos los datos personales para la seguridad y el control de acceso,
+            de conformidad con la Ley 1581 de 2012.
+        </p>
+    </div>
+</div>
 {% endblock %}

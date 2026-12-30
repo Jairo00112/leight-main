@@ -27,13 +27,15 @@
                     <td>{{ person.site_name }}</td>
                     <td>{{ person.full_name }}</td>
                     <td>{{ person.doc_type }} {{ person.doc_number }}</td>
-                    <td>{{ person.person_type }}</td>
+                    <td>{{ person.person_type }} <span class="badge badge-verde">INSIDE</span></td>
                     <td>{{ person.company_name or '—' }}</td>
                     <td>{{ person.last_entry_time }}</td>
                 </tr>
                 {% else %}
                 <tr><td colspan="6" class="text-center text-muted py-4">
-                    No hay personas registradas dentro.
+                    <i class="bi bi-person-check fs-1 d-block mb-2"></i>
+                    <strong class="d-block">No hay personas registradas dentro</strong>
+                    El reporte se actualizará cuando se registre un ingreso.
                 </td></tr>
                 {% endfor %}
             </tbody>

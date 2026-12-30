@@ -49,7 +49,10 @@
                             <td>{{ dia.salidas }}</td><td>{{ dia.denegados }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="5" class="text-center">Sin registros para este período.</td></tr>
+                        <tr><td colspan="5" class="text-center py-4">
+                            <i class="bi bi-clipboard-data fs-1 d-block mb-2"></i>
+                            Sin registros para este período.
+                        </td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -69,7 +72,10 @@
                             <td>{{ visitante.total_visitas }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="3" class="text-center">Sin registros de visitantes.</td></tr>
+                        <tr><td colspan="3" class="text-center py-4">
+                            <i class="bi bi-people fs-1 d-block mb-2"></i>
+                            Sin registros de visitantes.
+                        </td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

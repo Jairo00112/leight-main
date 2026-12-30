@@ -147,12 +147,8 @@ def acceso_denegado(error):
 
 @app.errorhandler(500)
 def error_interno(error):
+    app.logger.error("Error interno del servidor: %s", error)
     return render_template('errors/500.html'), 500
 
 if __name__ == '__main__':
-    print("🚀 Iniciando Sistema de Control de Acceso...")
-    print("📊 Base de datos configurada")
-    print("🔐 Sistema de autenticación listo")
-    print("🍪 Cookies configuradas (24 horas)")
-    print("🌐 Servidor iniciado en http://localhost:5000")
     app.run(debug=config.DEBUG, host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))

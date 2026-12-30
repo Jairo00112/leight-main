@@ -1,4 +1,5 @@
 import logging
+import re
 
 from flask import flash, render_template, request, redirect, url_for, session
 
@@ -10,6 +11,7 @@ from models.database import Database
 
 
 ROLES_V2 = ("ADMIN", "SUPERVISOR", "HOST", "GUARD")
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _load_assignment_options(cursor, organization_id):
@@ -59,26 +61,55 @@ def _validated_assignment(cursor, organization_id, role, site_value, door_value)
 @login_required
 @permiso_requerido(VER_USUARIOS)
 def listar_usuarios():
+    buscar = request.args.get("buscar", "").strip()
+    rol = request.args.get("rol", "").strip()
+    estado = request.args.get("estado", "").strip()
+    if rol and rol not in ROLES_V2:
+        flash("Seleccione un rol válido.", "warning")
+        rol = ""
+    if estado not in ("", "activo", "inactivo"):
+        flash("Seleccione un estado válido.", "warning")
+        estado = ""
+
     conn = Database().conectar()
     if not conn:
         flash("Error de conexión a la base de datos.", "danger")
-        return render_template("usuarios/listar.html", usuarios=[], roles=[])
+        return render_template(
+            "usuarios/listar.html", usuarios=[], roles=ROLES_V2,
+            buscar=buscar, rol_seleccionado=rol, estado_seleccionado=estado,
+        )
     cursor = None
     try:
         cursor = conn.cursor(dictionary=True)
-        cursor.execute(
-            """SELECT id, full_name AS nombre, email AS correo, role AS rol_nombre,
-                      IF(is_active = 1, 'activo', 'inactivo') AS estado,
-                      created_at AS fecha_creacion
-               FROM operators WHERE organization_id = %s ORDER BY id""",
-            (session["organization_id"],),
-        )
+        query = """SELECT id, full_name AS nombre, email AS correo, role AS rol_nombre,
+                          IF(is_active = 1, 'activo', 'inactivo') AS estado,
+                          created_at AS fecha_creacion
+                   FROM operators WHERE organization_id = %s"""
+        params = [session["organization_id"]]
+        if rol:
+            query += " AND role = %s"
+            params.append(rol)
+        if estado:
+            query += " AND is_active = %s"
+            params.append(1 if estado == "activo" else 0)
+        if buscar:
+            query += " AND (full_name LIKE %s OR email LIKE %s)"
+            pattern = "%" + buscar + "%"
+            params.extend((pattern, pattern))
+        query += " ORDER BY id"
+        cursor.execute(query, tuple(params))
         usuarios = cursor.fetchall()
-        return render_template("usuarios/listar.html", usuarios=usuarios, roles=ROLES_V2)
+        return render_template(
+            "usuarios/listar.html", usuarios=usuarios, roles=ROLES_V2,
+            buscar=buscar, rol_seleccionado=rol, estado_seleccionado=estado,
+        )
     except Exception:
         logging.exception("Error listando operadores MySQL v2")
         flash("Error al cargar los operadores.", "danger")
-        return render_template("usuarios/listar.html", usuarios=[], roles=ROLES_V2)
+        return render_template(
+            "usuarios/listar.html", usuarios=[], roles=ROLES_V2,
+            buscar=buscar, rol_seleccionado=rol, estado_seleccionado=estado,
+        )
     finally:
         if cursor is not None:
             cursor.close()
@@ -103,10 +134,13 @@ def agregar_usuario():
             email = request.form.get("correo", "").strip().lower()
             password = request.form.get("contrasena", "")
             role = request.form.get("rol_id", "")
-            active = request.form.get("estado", "activo") == "activo"
-            if not name or not email or role not in ROLES_V2 or len(password) < 12:
+            estado = request.form.get("estado", "activo")
+            active = estado == "activo"
+            if (not name or len(name) > 150 or not EMAIL_PATTERN.fullmatch(email)
+                    or len(email) > 150 or role not in ROLES_V2
+                    or estado not in ("activo", "inactivo") or len(password) < 12):
                 flash(
-                    "Verifique los datos. La contraseña debe tener al menos 12 caracteres.",
+                    "Verifique nombre, correo, rol y estado. La contraseña debe tener al menos 12 caracteres.",
                     "warning",
                 )
                 return render_template(
@@ -178,10 +212,13 @@ def editar_usuario(id):
             name = request.form.get("nombre", "").strip()
             email = request.form.get("correo", "").strip().lower()
             role = request.form.get("rol_id", "")
-            active = request.form.get("estado", "activo") == "activo"
+            estado = request.form.get("estado", "activo")
+            active = estado == "activo"
             password = request.form.get("contrasena", "")
-            if not name or not email or role not in ROLES_V2:
-                flash("Verifique el nombre, correo y rol.", "warning")
+            if (not name or len(name) > 150 or not EMAIL_PATTERN.fullmatch(email)
+                    or len(email) > 150 or role not in ROLES_V2
+                    or estado not in ("activo", "inactivo")):
+                flash("Verifique el nombre, correo, rol y estado.", "warning")
                 return render_template(
                     "usuarios/editar.html", usuario=usuario, roles=ROLES_V2,
                     sites=sites, doors=doors,

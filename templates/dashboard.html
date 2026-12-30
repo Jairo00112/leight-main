@@ -42,15 +42,15 @@
     <div class="card-header text-white" style="background:#3A506B;">
         <h5 class="mb-0"><i class="bi bi-upc-scan"></i> Escaneo de credencial</h5>
     </div>
-    {% endif %}
     <div class="card-body">
-        <form id="scan-form" class="row g-3">
+        <form id="scan-form" class="row g-2">
             <input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
             <div class="col-12 col-md-5">
                 <label for="scan-code" class="form-label">Código QR / PIN</label>
                 <input id="scan-code" class="form-control form-control-lg" type="text"
                        autocomplete="off" autofocus required placeholder="Escanee y presione Enter">
             </div>
+            {% endif %}
             <div class="col-12 col-md-3">
                 <label for="scan-door" class="form-label">Puerta / zona</label>
                 <select id="scan-door" class="form-select form-select-lg" required>
@@ -68,7 +68,7 @@
                 </select>
             </div>
             <div class="col-12 col-md-2 d-flex align-items-end">
-                <button class="btn btn-success btn-lg w-100" type="submit">Registrar</button>
+                <button class="btn btn-success btn-lg w-100 text-nowrap" type="submit">Registrar</button>
             </div>
         </form>
         <div id="scan-result" class="mt-3" role="status" aria-live="polite"></div>
@@ -107,7 +107,9 @@
                 </tr>
                 {% else %}
                 <tr><td colspan="7" class="text-center text-muted py-4">
-                    No hay personas registradas dentro de esta sede.
+                    <i class="bi bi-person-check fs-1 d-block mb-2"></i>
+                    <strong class="d-block">No hay personas dentro en este momento</strong>
+                    Los ingresos aprobados aparecerán aquí.
                 </td></tr>
                 {% endfor %}
             </tbody>

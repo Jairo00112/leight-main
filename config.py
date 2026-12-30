@@ -24,10 +24,15 @@ def _load_secret_key():
 
 
 SECRET_KEY = _load_secret_key()
-DEBUG = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
+DEBUG = os.environ.get("FLASK_DEBUG", "").strip().lower() in {
+    "1", "true", "yes", "on",
+}
 
 PERMANENT_SESSION_LIFETIME = timedelta(hours=24)
-SESSION_COOKIE_SECURE = os.environ.get("FLASK_ENV", "").lower() == "production"
+SESSION_COOKIE_SECURE = (
+    os.environ.get("FLASK_ENV", "").strip().lower() == "production"
+    or bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME", "").strip())
+)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 

@@ -1,7 +1,6 @@
 import csv
 import io
 import logging
-from datetime import datetime
 
 from flask import (
     flash, render_template, request, redirect, url_for, session, send_file,
@@ -15,17 +14,23 @@ from models.controlgate import (
     get_report_access_events,
 )
 from utils.pdf_utils import generar_pdf_reporte
-from utils.time_utils import app_now
+from utils.time_utils import app_now, parse_date_input
 
 
 def _report_period():
     params = session.get("reporte_params")
-    if not params:
+    if not isinstance(params, dict) or params.get("tipo") not in ("diario", "mensual"):
         return None
     try:
-        start = datetime.strptime(params["fecha_inicio"], "%Y-%m-%d").date()
-        end = datetime.strptime(params.get("fecha_fin", params["fecha_inicio"]), "%Y-%m-%d").date()
+        start = parse_date_input(params["fecha_inicio"])
+        end = parse_date_input(
+            params.get("fecha_fin") or params["fecha_inicio"]
+        )
     except (KeyError, TypeError, ValueError):
+        return None
+    if params["tipo"] == "diario":
+        end = start
+    elif end < start or (end - start).days > 30:
         return None
     return params["tipo"], start, end
 
@@ -36,20 +41,20 @@ def generar_reporte():
     if request.method == "POST":
         tipo = request.form.get("tipo", "")
         fecha_inicio = request.form.get("fecha_inicio", "")
-        fecha_fin = request.form.get("fecha_fin", fecha_inicio)
+        fecha_fin = request.form.get("fecha_fin") or fecha_inicio
         formato = request.form.get("formato", "html")
         if tipo not in ("diario", "mensual") or formato not in ("html", "csv", "pdf"):
             flash("Seleccione un tipo y formato de reporte válidos.", "warning")
             return redirect(url_for("generar_reporte"))
         try:
-            start = datetime.strptime(fecha_inicio, "%Y-%m-%d").date()
-            end = datetime.strptime(fecha_fin, "%Y-%m-%d").date()
-        except ValueError:
-            flash("Formato de fecha inválido.", "warning")
+            start = parse_date_input(fecha_inicio)
+            end = start if tipo == "diario" else parse_date_input(fecha_fin)
+        except ValueError as error:
+            flash(str(error), "warning")
             return redirect(url_for("generar_reporte"))
         if tipo == "diario":
             end = start
-        elif end < start or (end - start).days > 31:
+        elif end < start or (end - start).days > 30:
             flash("El rango debe ser válido y no puede superar 31 días.", "warning")
             return redirect(url_for("generar_reporte"))
 
@@ -167,10 +172,15 @@ def exportar_reporte_pdf():
         flash("Configure nuevamente los parámetros del reporte.", "warning")
         return redirect(url_for("generar_reporte"))
     (tipo, start, end), accesses = report
-    pdf_content = generar_pdf_reporte(
-        accesses, tipo, start.isoformat(), end.isoformat(),
-        "Reporte de Accesos - {}".format(tipo.capitalize()),
-    )
+    try:
+        pdf_content = generar_pdf_reporte(
+            accesses, tipo, start.isoformat(), end.isoformat(),
+            "Reporte de Accesos - {}".format(tipo.capitalize()),
+        )
+    except Exception:
+        logging.exception("Error generando PDF del reporte")
+        flash("No fue posible generar el archivo PDF.", "danger")
+        return redirect(url_for("generar_reporte"))
     return send_file(
         io.BytesIO(pdf_content),
         download_name="reporte_accesos_{}_{}_{}.pdf".format(

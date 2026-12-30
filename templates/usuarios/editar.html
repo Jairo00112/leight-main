@@ -13,12 +13,12 @@
                         <div class="col-md-6 mb-3">
                             <label for="nombre" class="form-label" style="color:#F4F4F4;">Nombre Completo *</label>
                             <input type="text" class="form-control" id="nombre" name="nombre" 
-                                   value="{{ usuario.nombre }}" required style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
+                                   value="{{ usuario.nombre }}" maxlength="150" required style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label for="correo" class="form-label" style="color:#F4F4F4;">Correo Electrónico *</label>
                             <input type="email" class="form-control" id="correo" name="correo" 
-                                   value="{{ usuario.correo }}" required style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
+                                   value="{{ usuario.correo }}" maxlength="150" required style="background:#1C2541;border:2px solid #5BC0BE;color:#F4F4F4;">
                         </div>
                     </div>
                     

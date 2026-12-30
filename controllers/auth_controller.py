@@ -1,13 +1,12 @@
 import logging
 
 from flask import flash, redirect, render_template, request, session, url_for
-from werkzeug.security import check_password_hash
-
 from auth.auth import (
     esta_bloqueado,
     registrar_intento_login,
     resetear_intentos_login,
 )
+from models.database import Database
 from models.controlgate import get_operator_by_email
 
 
@@ -15,6 +14,9 @@ def login():
     if request.method == "POST":
         email = request.form.get("correo", "").strip()
         password = request.form.get("contrasena", "")
+        if not email or not password:
+            flash("Ingrese su correo electrónico y contraseña.", "warning")
+            return render_template("login.html"), 400
         client_ip = request.remote_addr or "unknown"
 
         if esta_bloqueado(client_ip):
@@ -25,7 +27,9 @@ def login():
             operator = get_operator_by_email(email)
             password_matches = bool(
                 operator
-                and check_password_hash(operator["password_hash"], password)
+                and Database.verificar_contrasena(
+                    password, operator["password_hash"]
+                )
             )
         except Exception:
             logging.exception("No fue posible autenticar el operador")

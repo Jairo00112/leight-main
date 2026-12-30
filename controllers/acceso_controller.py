@@ -10,6 +10,7 @@ from models.controlgate import (
     process_scan,
     quick_exit,
 )
+from utils.time_utils import parse_date_input
 
 
 @login_required
@@ -90,18 +91,35 @@ def registrar_salida_rapida(visitante_id):
 @login_required
 @permiso_requerido(VER_REGISTRO_ACCESOS)
 def listar_accesos():
-    fecha_desde = request.args.get("fecha_desde", "")
-    fecha_hasta = request.args.get("fecha_hasta", "")
+    fecha_desde = request.args.get("fecha_desde", "").strip()
+    fecha_hasta = request.args.get("fecha_hasta", "").strip()
     tipo = request.args.get("tipo", "")
     autorizado = request.args.get("autorizado", "")
+    if tipo not in ("", "entrada", "salida"):
+        flash("Seleccione un tipo de movimiento válido.", "warning")
+        tipo = ""
+    if autorizado not in ("", "si", "no"):
+        flash("Seleccione un valor válido para el filtro de autorización.", "warning")
+        autorizado = ""
     direction = {"entrada": "IN", "salida": "OUT"}.get(tipo)
     approved = {"si": "yes", "no": "no"}.get(autorizado)
 
     try:
+        start_date = parse_date_input(fecha_desde) if fecha_desde else None
+        end_date = parse_date_input(fecha_hasta) if fecha_hasta else None
+        if start_date and end_date and end_date < start_date:
+            raise ValueError("La fecha final debe ser igual o posterior a la inicial.")
+        fecha_desde = start_date.isoformat() if start_date else ""
+        fecha_hasta = end_date.isoformat() if end_date else ""
         accesos = list_access_events(
             session["organization_id"], session.get("site_id"),
-            fecha_desde or None, fecha_hasta or None, direction, approved,
+            start_date, end_date, direction, approved,
         )
+    except ValueError as error:
+        flash(str(error), "warning")
+        accesos = []
+        fecha_desde = ""
+        fecha_hasta = ""
     except Exception:
         logging.exception("Error cargando historial de accesos de MySQL v2")
         flash("Error al cargar el historial de accesos.", "danger")

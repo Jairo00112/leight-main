@@ -1,6 +1,7 @@
 import base64
 from io import BytesIO
 import logging
+import re
 
 import qrcode
 from flask import (
@@ -21,6 +22,8 @@ from models.controlgate import (
     update_person,
 )
 
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
 
 @login_required
 @permiso_requerido(VER_VISITANTES)
@@ -28,6 +31,9 @@ def listar_visitantes():
     if not session.get("organization_id"):
         abort(401)
     estado = request.args.get("estado", "activo")
+    if estado not in ("", "activo", "inactivo"):
+        flash("Seleccione un estado válido.", "warning")
+        estado = "activo"
     buscar = request.args.get("buscar", "").strip()
     try:
         visitantes = list_people(session["organization_id"], estado, buscar)
@@ -106,7 +112,17 @@ def agregar_visitante():
             form_data["person_type"] in (
                 "EMPLOYEE", "CONTRACTOR", "FREQUENT_VISITOR", "OCCASIONAL_VISITOR",
             ),
-        )):
+        )) or (
+            len(form_data["doc_number"]) > 30
+            or len(form_data["full_name"]) > 150
+            or len(form_data["phone"]) > 30
+            or len(form_data["email"]) > 150
+            or (form_data["email"] and not EMAIL_PATTERN.fullmatch(form_data["email"]))
+            or len(form_data["company_name"]) > 150
+            or len(form_data["item_type"]) > 80
+            or len(form_data["brand_model"]) > 100
+            or len(form_data["serial_number"]) > 100
+        ):
             flash("Verifique los datos obligatorios del registro.", "warning")
         else:
             try:
@@ -142,6 +158,29 @@ def editar_visitante(id):
             "email": request.form.get("email", "").strip(),
             "company_name": request.form.get("empresa", "").strip(),
         }
+        if (data["doc_type"] not in ("CC", "CE", "TI", "PASSPORT", "NIT")
+                or not data["doc_number"] or len(data["doc_number"]) > 30
+                or not data["full_name"] or len(data["full_name"]) > 150
+                or len(data["phone"]) > 30 or len(data["email"]) > 150
+                or (data["email"] and not EMAIL_PATTERN.fullmatch(data["email"]))
+                or len(data["company_name"]) > 150):
+            flash("Verifique el tipo de documento, identificación y nombre.", "warning")
+            try:
+                visitante = get_person(session["organization_id"], id)
+            except Exception:
+                logging.exception("Error consultando persona para edición")
+                abort(503)
+            if not visitante:
+                abort(404)
+            visitante.update({
+                "doc_type": data["doc_type"],
+                "identificacion": data["doc_number"],
+                "nombre": data["full_name"],
+                "telefono": data["phone"],
+                "email": data["email"],
+                "empresa": data["company_name"],
+            })
+            return render_template("visitantes/editar.html", visitante=visitante), 400
         try:
             if update_person(session["organization_id"], id, data):
                 flash("Persona actualizada exitosamente.", "success")
