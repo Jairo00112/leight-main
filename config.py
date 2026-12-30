@@ -33,7 +33,7 @@ SESSION_COOKIE_SAMESITE = "Lax"
 
 MYSQLHOST = os.environ.get("MYSQLHOST", "127.0.0.1")
 MYSQLPORT = int(os.environ.get("MYSQLPORT", "3306"))
-MYSQLUSER = os.environ.get("MYSQLUSER", "controlgate")
+MYSQLUSER = os.environ.get("MYSQLUSER", "root")
 MYSQLPASSWORD = os.environ.get("MYSQLPASSWORD", "")
 MYSQLDATABASE = os.environ.get("MYSQLDATABASE", "railway")
 
